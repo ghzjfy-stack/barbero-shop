@@ -1,152 +1,161 @@
 #!/usr/bin/env python3
-"""Black Friday last-hours Instagram Story for MinoxShop.
+"""Black Friday last-hours Instagram Story for MinoxShop — v2 polish.
 
-Hero product: Rogaine foam for men (best-seller / site hero) — shown once only.
-Entry-price line uses 375 NIS (lowest in-store) for the link-sticker hook.
+Hero: Rogaine foam for men (best-seller) shown once.
+Typography: Arimo (Hebrew + Latin + digits + ₪ in one face — Noto Hebrew
+misses digits/₪/separators and draws tofu).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT_DIR = ROOT / "reels" / "bf-last-hours-story"
 ASSETS = OUT_DIR / "assets"
-PRODUCT = ASSETS / "rogaine-foam-men.png"  # single SKU — do not also paste 3pack
+PRODUCT = ASSETS / "rogaine-foam-men.png"
 W, H = 1080, 1920
 
-FONT_HE_B = "/usr/share/fonts/truetype/noto/NotoSansHebrew-Bold.ttf"
-FONT_HE_R = "/usr/share/fonts/truetype/noto/NotoSansHebrew-Regular.ttf"
-FONT_LATIN_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-FONT_LATIN_R = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+# Arimo has Hebrew + Latin + currency; Noto Sans Hebrew does not cover ₪/digits/|
+FONT_B = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
+FONT_R = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
+
+GOLD = (255, 214, 90)
+INK = (18, 16, 12)
+WHITE = (250, 248, 242)
+MUTED = (210, 208, 200)
+BG = (12, 12, 14)
 
 
 def font(path: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(path, size)
 
 
-def shape(text: str, fnt: ImageFont.ImageFont) -> tuple[int, int]:
-    bbox = fnt.getbbox(text)
-    return bbox[2] - bbox[0], bbox[3] - bbox[1]
+def measure(text: str, fnt: ImageFont.ImageFont) -> tuple[int, int]:
+    bb = fnt.getbbox(text)
+    return bb[2] - bb[0], bb[3] - bb[1]
 
 
 def draw_centered(draw: ImageDraw.ImageDraw, y: int, text: str, fnt, fill) -> int:
-    tw, th = shape(text, fnt)
+    tw, th = measure(text, fnt)
     draw.text(((W - tw) // 2, y), text, font=fnt, fill=fill)
     return y + th
 
 
-def cover_paste(base: Image.Image, img: Image.Image, box: tuple[int, int, int, int]) -> None:
-    x0, y0, x1, y1 = box
-    bw, bh = x1 - x0, y1 - y0
-    iw, ih = img.size
-    scale = max(bw / iw, bh / ih)
-    nw, nh = int(iw * scale), int(ih * scale)
-    resized = img.resize((nw, nh), Image.Resampling.LANCZOS)
-    left = (nw - bw) // 2
-    top = (nh - bh) // 2
-    cropped = resized.crop((left, top, left + bw, top + bh))
-    base.paste(cropped, (x0, y0))
+def fit_contain(img: Image.Image, box_w: int, box_h: int, pad: int = 36) -> Image.Image:
+    """Letterbox product into a soft plate — no aggressive crop of packaging."""
+    inner_w, inner_h = box_w - 2 * pad, box_h - 2 * pad
+    fitted = ImageOps.contain(img, (inner_w, inner_h), Image.Resampling.LANCZOS)
+    plate = Image.new("RGB", (box_w, box_h), (28, 28, 32))
+    # subtle top wash
+    wash = Image.new("RGB", (box_w, box_h), (38, 38, 44))
+    plate = Image.blend(plate, wash, 0.35)
+    x = (box_w - fitted.width) // 2
+    y = (box_h - fitted.height) // 2
+    plate.paste(fitted, (x, y))
+    return plate
+
+
+def soft_glow(product: Image.Image) -> Image.Image:
+    layer = Image.new("RGB", (W, H), BG)
+    # Wide soft bloom behind the card only — not a second sharp product
+    bloom = ImageOps.contain(product, (900, 700), Image.Resampling.LANCZOS)
+    tmp = Image.new("RGB", (W, H), BG)
+    tmp.paste(bloom, ((W - bloom.width) // 2, 560))
+    tmp = tmp.filter(ImageFilter.GaussianBlur(42))
+    return Image.blend(layer, tmp, 0.22)
 
 
 def main() -> None:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     product = Image.open(PRODUCT).convert("RGB")
 
-    canvas = Image.new("RGB", (W, H), (14, 14, 16))
-
-    glow = Image.new("RGB", (W, H), (14, 14, 16))
-    cover_paste(glow, product, (0, 220, W, 1180))
-    glow = glow.filter(ImageFilter.GaussianBlur(28))
-    canvas = Image.blend(canvas, glow, 0.35)
-
-    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    od = ImageDraw.Draw(overlay)
-    od.rectangle((0, 0, W, 520), fill=(10, 10, 12, 160))
-    od.rectangle((0, 1180, W, H), fill=(8, 8, 10, 210))
-    canvas = Image.alpha_composite(canvas.convert("RGBA"), overlay).convert("RGB")
-
-    # Single sharp product card — once
-    card_w, card_h = 720, 560
-    card_x, card_y = (W - card_w) // 2, 620
-    card = Image.new("RGB", (card_w, card_h), (24, 24, 28))
-    cover_paste(card, product, (40, 30, card_w - 40, card_h - 30))
-    mask = Image.new("L", (card_w, card_h), 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, card_w - 1, card_h - 1), radius=36, fill=255)
-    canvas.paste(card, (card_x, card_y), mask)
-
+    canvas = soft_glow(product)
     draw = ImageDraw.Draw(canvas)
 
+    # ---- Brand (below IG progress bar safe zone) ----
     brand = "MinoxShop"
-    bf = font(FONT_LATIN_B, 36)
-    bw, bh = shape(brand, bf)
-    pad_x, pad_y = 28, 14
+    bf = font(FONT_B, 34)
+    bw, bh = measure(brand, bf)
+    pad_x, pad_y = 26, 12
     bx0 = (W - bw) // 2 - pad_x
-    by0 = 120
+    by0 = 150
     draw.rounded_rectangle(
         (bx0, by0, bx0 + bw + 2 * pad_x, by0 + bh + 2 * pad_y),
         radius=999,
         outline=(198, 161, 91),
         width=2,
     )
-    draw.text((bx0 + pad_x, by0 + pad_y - 2), brand, font=bf, fill=(245, 240, 230))
+    draw.text((bx0 + pad_x, by0 + pad_y - 1), brand, font=bf, fill=WHITE)
 
-    y = 210
-    y = draw_centered(draw, y, "שעות אחרונות", font(FONT_HE_B, 108), (255, 214, 90))
+    # ---- Headlines ----
+    y = 250
+    y = draw_centered(draw, y, "שעות אחרונות", font(FONT_B, 104), GOLD)
+    y += 44
+    y = draw_centered(draw, y, "Black Friday", font(FONT_B, 56), WHITE)
     y += 36
-    y = draw_centered(draw, y, "Black Friday", font(FONT_LATIN_B, 58), (255, 255, 255))
-    y += 32
     y = draw_centered(
         draw,
         y,
-        "משלוח עד הבית · מלאי מוגבל",
-        font(FONT_HE_R, 34),
-        (190, 190, 195),
+        "משלוח עד הבית  |  מלאי מוגבל",
+        font(FONT_R, 32),
+        MUTED,
     )
 
-    # Price chip — Hebrew font for words, Latin font for digits/₪
-    price_y = card_y + card_h + 48
-    he_part = "החל מ-"
-    num_part = "375₪"
-    f_he = font(FONT_HE_B, 68)
-    f_num = font(FONT_LATIN_B, 68)
-    w_he, h_he = shape(he_part, f_he)
-    w_num, h_num = shape(num_part, f_num)
-    gap = 12
-    total_w = w_he + gap + w_num
-    pad_x, pad_y = 40, 20
-    max_h = max(h_he, h_num)
-    px0 = (W - total_w) // 2 - pad_x
+    # ---- Single product card ----
+    card_w, card_h = 780, 620
+    card_x, card_y = (W - card_w) // 2, 560
+    card = fit_contain(product, card_w, card_h, pad=48)
+    mask = Image.new("L", (card_w, card_h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, card_w - 1, card_h - 1), radius=40, fill=255)
+    # soft border ring
+    ring = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    rd = ImageDraw.Draw(ring)
+    rd.rounded_rectangle(
+        (card_x - 3, card_y - 3, card_x + card_w + 2, card_y + card_h + 2),
+        radius=44,
+        outline=(198, 161, 91, 110),
+        width=3,
+    )
+    canvas.paste(card, (card_x, card_y), mask)
+    canvas = Image.alpha_composite(canvas.convert("RGBA"), ring).convert("RGB")
+    draw = ImageDraw.Draw(canvas)
+
+    # ---- Price chip (one Arimo string — correct glyphs + natural phrase) ----
+    # Honest: store entry price, not claiming this Rogaine pack is 375
+    price = "החל מ-375₪"
+    pf = font(FONT_B, 64)
+    pw, ph = measure(price, pf)
+    pad_x, pad_y = 44, 22
+    price_y = card_y + card_h + 56
+    px0 = (W - pw) // 2 - pad_x
     draw.rounded_rectangle(
-        (px0, price_y, px0 + total_w + 2 * pad_x, price_y + max_h + 2 * pad_y),
-        radius=28,
-        fill=(255, 214, 90),
+        (px0, price_y, px0 + pw + 2 * pad_x, price_y + ph + 2 * pad_y),
+        radius=30,
+        fill=GOLD,
     )
-    cy = price_y + pad_y
-    x = px0 + pad_x
-    draw.text((x, cy + (max_h - h_he) // 2), he_part, font=f_he, fill=(18, 16, 12))
-    x += w_he + gap
-    draw.text((x, cy + (max_h - h_num) // 2), num_part, font=f_num, fill=(18, 16, 12))
+    draw.text((px0 + pad_x, price_y + pad_y - 2), price, font=pf, fill=INK)
 
-    sub_y = price_y + max_h + 2 * pad_y + 28
-    sub = "קצף לגברים · לפני שמורידים מהאתר"
-    latin = "Rogaine"
-    fL = font(FONT_LATIN_R, 28)
-    fH = font(FONT_HE_R, 28)
-    wL, _ = shape(latin, fL)
-    wH, _ = shape(sub, fH)
-    gap2 = 12
-    total = wL + gap2 + wH
-    x0 = (W - total) // 2
-    draw.text((x0, sub_y + 2), latin, font=fL, fill=(170, 170, 175))
-    draw.text((x0 + wL + gap2, sub_y), sub, font=fH, fill=(170, 170, 175))
+    # CTA hint under chip
+    cta_y = price_y + ph + 2 * pad_y + 22
+    draw_centered(draw, cta_y, "‹ לחנות", font(FONT_B, 36), WHITE)
+
+    # Footer — Hebrew only (no mixed LTR scramble); brand is visible on pack
+    foot_y = cta_y + 52
+    draw_centered(
+        draw,
+        foot_y,
+        "המוצר הכי נמכר  |  לפני שמורידים מהאתר",
+        font(FONT_R, 28),
+        MUTED,
+    )
 
     out = OUT_DIR / "story-last-hours.png"
-    canvas.save(out, "PNG", optimize=True)
     preview = OUT_DIR / "story-last-hours-preview.jpg"
-    canvas.convert("RGB").save(preview, "JPEG", quality=92)
+    canvas.save(out, "PNG", optimize=True)
+    canvas.convert("RGB").save(preview, "JPEG", quality=94)
     print(f"wrote {out}")
     print(f"wrote {preview}")
 
