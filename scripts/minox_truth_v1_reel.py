@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
-"""MinoxShop — האמת על מינוקס | פרק 1 (engage cut).
+"""MinoxShop — האמת על מינוקס | פרק 1 (variety cut).
 
-~13s · 1080×1920 · Hebrew RTL · open typography · varied BGs + Ken Burns.
-Stronger hook/CTA, dark tension audio, no product ad.
+~13s · 1080×1920 · Hebrew RTL · open typography.
+Five distinct non-product BGs + Ken Burns · no Member's Mark bottles.
 """
 
 from __future__ import annotations
 
-import math
 import shutil
 import struct
 import subprocess
@@ -34,12 +33,11 @@ MUTED = (205, 208, 216)
 AMBER = (255, 170, 70)
 RED_WARN = (255, 95, 95)
 
-# Engage pacing (~13s)
 S1 = 2.5   # hook
 S2 = 5.5   # mechanism
 S3 = 8.5   # FOMO
 S4 = 11.0  # poll
-# → DUR teaser (~2s)
+# → DUR teaser
 
 
 def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
@@ -151,27 +149,23 @@ def poll_option(
     *,
     opacity: float = 1.0,
 ) -> None:
-    """Crisp numbered option — gold numeral + white label, no box."""
     if opacity <= 0.02:
         return
-    op = opacity
     f_num = font(46, True)
     f_lab = font(40, True)
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    # "1 = label" as two-tone for standout
     left = f"{num} ="
-    tw_n, th_n = measure(left, f_num)
-    tw_l, th_l = measure(label, f_lab)
+    tw_n, _ = measure(left, f_num)
+    tw_l, _ = measure(label, f_lab)
     gap = 14
     total = tw_n + gap + tw_l
     x0 = (W - total) // 2
-    yy = y
-    for dx, dy, a in ((0, 5, int(180 * op)), (0, 4, int(220 * op))):
-        d.text((x0 + dx, yy + dy), left, font=f_num, fill=(0, 0, 0, a))
-        d.text((x0 + tw_n + gap + dx, yy + dy + 2), label, font=f_lab, fill=(0, 0, 0, a))
-    d.text((x0, yy), left, font=f_num, fill=(*GOLD, int(255 * op)))
-    d.text((x0 + tw_n + gap, yy + 2), label, font=f_lab, fill=(*WHITE, int(255 * op)))
+    for dx, dy, a in ((0, 5, int(180 * opacity)), (0, 4, int(220 * opacity))):
+        d.text((x0 + dx, y + dy), left, font=f_num, fill=(0, 0, 0, a))
+        d.text((x0 + tw_n + gap + dx, y + dy + 2), label, font=f_lab, fill=(0, 0, 0, a))
+    d.text((x0, y), left, font=f_num, fill=(*GOLD, int(255 * opacity)))
+    d.text((x0 + tw_n + gap, y + 2), label, font=f_lab, fill=(*WHITE, int(255 * opacity)))
     canvas.paste(layer, (0, 0), layer)
 
 
@@ -204,7 +198,7 @@ def logo_mark(canvas: Image.Image, logo: Image.Image, opacity: float = 0.46) -> 
     return base.convert("RGB")
 
 
-def soft_grain(canvas: Image.Image, i: int, amount: float = 0.8) -> Image.Image:
+def soft_grain(canvas: Image.Image, i: int, amount: float = 0.7) -> Image.Image:
     rng = np.random.default_rng(i * 11 + 5)
     arr = np.array(canvas).astype(np.float32)
     noise = rng.standard_normal(arr.shape[:2]) * amount
@@ -216,14 +210,16 @@ def frame_at(
     i: int,
     scalp: Image.Image,
     foam: Image.Image,
-    liquid: Image.Image,
+    clipper: Image.Image,
+    temple: Image.Image,
+    hands: Image.Image,
     logo: Image.Image,
 ) -> Image.Image:
     t = i / FPS
 
-    # Distinct BG each beat — never same image twice in a row
+    # Five distinct non-product plates — never reuse consecutively
     if t < S1:
-        # scalp
+        # crown / thinning scalp
         bg = grade(
             ken_burns(scalp, t, 0.0, S1, z0=1.38, z1=1.70, fx0=0.48, fx1=0.56, fy0=0.30, fy1=0.24),
             contrast=1.28,
@@ -231,7 +227,7 @@ def frame_at(
         )
         canvas = dark_wash(bg, 48, 208)
     elif t < S2:
-        # foam_hands (grooming)
+        # salon shampoo / foam hands
         bg = grade(
             ken_burns(foam, t, S1, S2, z0=1.12, z1=1.34, fx0=0.46, fx1=0.54, fy0=0.44, fy1=0.36),
             contrast=1.20,
@@ -240,38 +236,39 @@ def frame_at(
         )
         canvas = dark_wash(bg, 85, 225)
     elif t < S3:
-        # liquid_gall
+        # clipper over thinning crown — FOMO urgency (NO product bottles)
         bg = grade(
-            ken_burns(liquid, t, S2, S3, z0=1.20, z1=1.48, fx0=0.52, fx1=0.44, fy0=0.38, fy1=0.28),
+            ken_burns(clipper, t, S2, S3, z0=1.15, z1=1.42, fx0=0.50, fx1=0.46, fy0=0.36, fy1=0.28),
             contrast=1.26,
-            bright=0.72,
+            bright=0.74,
             color=0.96,
         )
-        canvas = dark_wash(bg, 70, 220)
+        canvas = dark_wash(bg, 72, 218)
         glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.rectangle((0, 0, W, H), outline=(255, 100, 50, 42), width=14)
+        gd.rectangle((0, 0, W, H), outline=(255, 100, 50, 38), width=12)
         glow = glow.filter(ImageFilter.GaussianBlur(11))
         canvas = Image.alpha_composite(canvas.convert("RGBA"), glow).convert("RGB")
     elif t < S4:
-        # foam_hands again OK (not consecutive) — dark-graded grooming, not void/product plate
+        # barber temple / grooming close-up
         bg = grade(
-            ken_burns(foam, t, S3, S4, z0=1.28, z1=1.52, fx0=0.58, fx1=0.42, fy0=0.30, fy1=0.48),
-            contrast=1.24,
-            bright=0.64,
-            color=0.92,
+            ken_burns(temple, t, S3, S4, z0=1.08, z1=1.28, fx0=0.52, fx1=0.44, fy0=0.42, fy1=0.34),
+            contrast=1.18,
+            bright=0.66,
+            color=0.95,
         )
-        canvas = dark_wash(bg, 80, 220)
+        canvas = dark_wash(bg, 78, 222)
     else:
-        # scalp again OK (not consecutive with foam); different crop/zoom
+        # woman hands in hair — distinct closing visual
         bg = grade(
-            ken_burns(scalp, t, S4, DUR, z0=1.55, z1=1.78, fx0=0.54, fx1=0.48, fy0=0.22, fy1=0.30),
-            contrast=1.24,
-            bright=0.78,
+            ken_burns(hands, t, S4, DUR, z0=1.10, z1=1.30, fx0=0.48, fx1=0.54, fy0=0.36, fy1=0.28),
+            contrast=1.16,
+            bright=0.62,
+            color=0.90,
         )
-        canvas = dark_wash(bg, 75, 218)
+        canvas = dark_wash(bg, 88, 228)
 
-    canvas = soft_grain(canvas, i, amount=0.75)
+    canvas = soft_grain(canvas, i, amount=0.7)
     series_badge(canvas, opacity=1.0 if t > 0.08 else ease_out(t / 0.08))
 
     if t < S1:
@@ -358,7 +355,6 @@ def frame_at(
             line_gap=16,
             shadow=5,
         )
-        # Staggered crisp 1/2/3
         u = max(0.0, t - S3)
         poll_option(canvas, int(H * 0.50), "1", "מפרצים / דילול", opacity=op * ease_out(min(1.0, u / 0.2)))
         poll_option(canvas, int(H * 0.58), "2", "זקן דליל", opacity=op * ease_out(min(1.0, max(0.0, u - 0.12) / 0.2)))
@@ -395,62 +391,60 @@ def frame_at(
 
 
 def make_audio(path: Path) -> None:
-    """Dark tension ambient + crisp hits on cuts / warning — no pulse rumble."""
+    """Subtle dark tension bed + one clean warning hit — no raw thuds."""
     sr = 44100
     n = int(DUR * sr)
-    rng = np.random.default_rng(77)
+    rng = np.random.default_rng(91)
     t = np.arange(n) / sr
 
-    # Slow evolving dark pad (tension, not repetitive pulse)
+    # Soft evolving pad (music-like, low volume)
     pad = (
-        0.018 * np.sin(2 * np.pi * (42 + 1.2 * np.sin(2 * np.pi * 0.07 * t)) * t)
-        + 0.011 * np.sin(2 * np.pi * (63 + 0.8 * np.sin(2 * np.pi * 0.11 * t + 1.0)) * t + 0.6)
-        + 0.007 * np.sin(2 * np.pi * 94 * t + 1.4)
-        + 0.004 * np.sin(2 * np.pi * 126 * t + 0.3)
+        0.010 * np.sin(2 * np.pi * (46 + 0.6 * np.sin(2 * np.pi * 0.05 * t)) * t)
+        + 0.007 * np.sin(2 * np.pi * (69 + 0.5 * np.sin(2 * np.pi * 0.08 * t + 0.7)) * t + 0.5)
+        + 0.005 * np.sin(2 * np.pi * 92 * t + 1.2)
+        + 0.0035 * np.sin(2 * np.pi * 138 * t + 0.4)
+        + 0.0025 * np.sin(2 * np.pi * 184 * t + 1.8)
     )
-    # sparse filtered air — very quiet
-    air = rng.standard_normal(n)
-    air = np.convolve(air, np.ones(1400) / 1400, mode="same") * 0.0045
-    # slow swell on FOMO / teaser
-    swell = 0.55 + 0.45 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.08 * t - 0.8))
-    bed = (pad + air) * swell
+    # gentle high shimmer layer
+    shimmer = 0.0018 * np.sin(2 * np.pi * 420 * t + 0.2 * np.sin(2 * np.pi * 0.15 * t))
+    air = np.convolve(rng.standard_normal(n), np.ones(1800) / 1800, mode="same") * 0.003
+    # slow cinematic swell (not a pulse)
+    swell = 0.70 + 0.30 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.055 * t - 0.6))
+    bed = (pad + shimmer + air) * swell
 
-    def hit(at: float, amp: float = 0.09, bright: float = 1100.0) -> None:
+    def soft_tick(at: float, amp: float = 0.035) -> None:
+        """Light transition tick — not a thud."""
         i0 = int(at * sr)
-        length = min(int(0.09 * sr), n - i0)
+        length = min(int(0.055 * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        click = np.sin(2 * np.pi * bright * tt) * np.exp(-70 * tt)
-        body = np.sin(2 * np.pi * 160 * tt) * np.exp(-32 * tt) * 0.65
-        sub = np.sin(2 * np.pi * 52 * tt) * np.exp(-18 * tt) * 0.4
-        bed[i0 : i0 + length] += amp * (click + body + sub)
+        tick = np.sin(2 * np.pi * 1280 * tt) * np.exp(-85 * tt)
+        soft = np.sin(2 * np.pi * 240 * tt) * np.exp(-40 * tt) * 0.35
+        bed[i0 : i0 + length] += amp * (tick + soft)
 
     def warn_hit(at: float) -> None:
-        """Sharper accent for warning line."""
-        hit(at, amp=0.12, bright=1400.0)
+        """Clean accent on warning line only."""
         i0 = int(at * sr)
-        length = min(int(0.22 * sr), n - i0)
+        length = min(int(0.18 * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        disson = (
-            np.sin(2 * np.pi * 185 * tt) * np.exp(-10 * tt)
-            + 0.55 * np.sin(2 * np.pi * 196 * tt) * np.exp(-11 * tt)
-        )
-        bed[i0 : i0 + length] += 0.055 * disson
+        glass = np.sin(2 * np.pi * 1560 * tt) * np.exp(-55 * tt)
+        tone = np.sin(2 * np.pi * 210 * tt) * np.exp(-14 * tt) * 0.55
+        bed[i0 : i0 + length] += 0.07 * (glass + tone)
 
-    hit(0.05, 0.08, 980)
-    hit(S1, 0.09, 1050)
-    hit(S2, 0.10, 1180)
-    warn_hit(S2 + 0.05)  # FOMO / warning slide
-    hit(S3, 0.09, 1020)
-    hit(S4, 0.085, 960)
+    soft_tick(0.06, 0.028)
+    soft_tick(S1, 0.032)
+    soft_tick(S2, 0.030)
+    warn_hit(S2 + 0.08)  # FOMO warning accent
+    soft_tick(S3, 0.030)
+    soft_tick(S4, 0.028)
 
     peak = np.max(np.abs(bed)) + 1e-9
-    bed = bed / peak * 0.62
-    fade_in = int(0.08 * sr)
-    fade_out = int(0.38 * sr)
+    bed = bed / peak * 0.48  # keep low under visuals
+    fade_in = int(0.12 * sr)
+    fade_out = int(0.45 * sr)
     bed[:fade_in] *= np.linspace(0, 1, fade_in)
     bed[-fade_out:] *= np.linspace(1, 0, fade_out)
 
@@ -458,7 +452,7 @@ def make_audio(path: Path) -> None:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(sr)
-        w.writeframes(b"".join(struct.pack("<h", int(x * 27000)) for x in np.clip(bed, -1, 1)))
+        w.writeframes(b"".join(struct.pack("<h", int(x * 26000)) for x in np.clip(bed, -1, 1)))
 
 
 def make_cover_still(scalp: Image.Image) -> Image.Image:
@@ -501,12 +495,14 @@ def render() -> Path:
 
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     foam = Image.open(ASSETS / "foam_hands.jpg").convert("RGB")
-    liquid = Image.open(ASSETS / "liquid_gall.jpg").convert("RGB")
+    clipper = Image.open(ASSETS / "clipper_crown.jpg").convert("RGB")
+    temple = Image.open(ASSETS / "barber_temple.jpg").convert("RGB")
+    hands = Image.open(ASSETS / "hands_hair.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
 
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, foam, liquid, logo)
+        im = frame_at(i, scalp, foam, clipper, temple, hands, logo)
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
             print(f"  {i}/{N}")
@@ -554,7 +550,7 @@ def render() -> Path:
     shutil.copy2(mp4, ship / "video_1.mp4")
     shutil.copy2(mp4, ART / "DOWNLOAD_video_1.mp4")
 
-    cover.save(ART / "truth_v1_engage_cover.jpg", quality=95)
+    cover.save(ART / "truth_v1_variety_cover.jpg", quality=95)
     for label, sec in (
         ("hook", 1.1),
         ("mech", 3.8),
@@ -562,8 +558,8 @@ def render() -> Path:
         ("poll", 9.5),
         ("teaser", 12.0),
     ):
-        frame_at(int(sec * FPS), scalp, foam, liquid, logo).save(
-            ART / f"truth_v1_engage_{label}.jpg", quality=92
+        frame_at(int(sec * FPS), scalp, foam, clipper, temple, hands, logo).save(
+            ART / f"truth_v1_variety_{label}.jpg", quality=92
         )
 
     shutil.rmtree(frames, ignore_errors=True)
