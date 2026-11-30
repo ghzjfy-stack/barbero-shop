@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""MinoxShop — האמת על מינוקס | פרק 1 (tight polish cut).
+"""MinoxShop — האמת על מינוקס | פרק 1 (engage cut).
 
-~13s · 1080×1920 · Hebrew RTL · open typography · Ken Burns.
-Education + FOMO + short poll + ep.2 teaser. No product ad.
+~13s · 1080×1920 · Hebrew RTL · open typography · varied BGs + Ken Burns.
+Stronger hook/CTA, dark tension audio, no product ad.
 """
 
 from __future__ import annotations
@@ -28,18 +28,17 @@ ART = Path("/opt/cursor/artifacts")
 FONT_B = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
 FONT_R = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 
-NAVY = (10, 14, 22)
 GOLD = (255, 214, 90)
 WHITE = (250, 248, 242)
-MUTED = (200, 204, 214)
+MUTED = (205, 208, 216)
 AMBER = (255, 170, 70)
 RED_WARN = (255, 95, 95)
 
-# Brisk beats → ~13s total
-S1 = 2.4   # hook
-S2 = 4.8   # mechanism
-S3 = 7.5   # FOMO
-S4 = 11.0  # poll (~3.5s)
+# Engage pacing (~13s)
+S1 = 2.5   # hook
+S2 = 5.5   # mechanism
+S3 = 8.5   # FOMO
+S4 = 11.0  # poll
 # → DUR teaser (~2s)
 
 
@@ -98,41 +97,15 @@ def grade(im: Image.Image, contrast: float = 1.14, bright: float = 0.9, color: f
 def dark_wash(bg: Image.Image, top_a: int = 60, bot_a: int = 200) -> Image.Image:
     wash = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     wd = ImageDraw.Draw(wash)
-    split = int(H * 0.38)
+    split = int(H * 0.36)
     for y in range(H):
         if y < split:
-            a = int(top_a * (y / max(1, split)) ** 0.9)
+            a = int(top_a * (y / max(1, split)) ** 0.85)
         else:
             u = (y - split) / max(1, H - split)
-            a = int(top_a + (bot_a - top_a) * (u ** 0.8))
+            a = int(top_a + (bot_a - top_a) * (u ** 0.78))
         wd.line((0, y, W, y), fill=(0, 0, 0, a))
     return Image.alpha_composite(bg.convert("RGBA"), wash).convert("RGB")
-
-
-def dark_gradient(t: float = 0.0) -> Image.Image:
-    """Clean dark gradient with soft center drift — no starfield."""
-    img = Image.new("RGB", (W, H), NAVY)
-    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(ov)
-    for y in range(H):
-        # warmer charcoal toward mid, deeper at edges
-        mid = abs(y / H - 0.42)
-        a = int(40 + 95 * (mid ** 1.1) + 55 * (y / H) ** 1.4)
-        d.line((0, y, W, y), fill=(0, 0, 0, min(210, a)))
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(glow)
-    cx = int(W * (0.50 + 0.025 * math.sin(t * 0.55)))
-    cy = int(H * (0.38 + 0.02 * math.cos(t * 0.45)))
-    for r, a, col in (
-        (520, 48, (36, 48, 64)),
-        (340, 62, (42, 56, 72)),
-        (180, 78, (50, 62, 78)),
-    ):
-        gd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*col, a))
-    glow = glow.filter(ImageFilter.GaussianBlur(58))
-    out = Image.alpha_composite(img.convert("RGBA"), ov)
-    out = Image.alpha_composite(out, glow)
-    return out.convert("RGB")
 
 
 def overlay_text(
@@ -148,7 +121,6 @@ def overlay_text(
     highlight_line: int | None = None,
     highlight_fill=AMBER,
 ) -> None:
-    """Crisp bold Hebrew directly on frame — drop shadow only, no box."""
     if opacity <= 0.02:
         return
     fnt = font(size, True)
@@ -156,19 +128,50 @@ def overlay_text(
     d = ImageDraw.Draw(layer)
     line_h = measure("מג", fnt)[1] + line_gap
     for i, ln in enumerate(lines):
-        tw, th = measure(ln, fnt)
+        tw, _ = measure(ln, fnt)
         x = (W - tw) // 2
         yy = y + i * line_h
         col = highlight_fill if highlight_line == i else fill
-        # soft multi-pass shadow for readable RTL on photo
         for dx, dy, a in (
-            (0, shadow + 1, int(160 * opacity)),
-            (0, shadow, int(200 * opacity)),
-            (1, shadow + 2, int(90 * opacity)),
-            (-1, shadow + 1, int(70 * opacity)),
+            (0, shadow + 1, int(170 * opacity)),
+            (0, shadow, int(210 * opacity)),
+            (1, shadow + 2, int(95 * opacity)),
+            (-1, shadow + 1, int(75 * opacity)),
         ):
             d.text((x + dx, yy + dy), ln, font=fnt, fill=(0, 0, 0, a))
         d.text((x, yy), ln, font=fnt, fill=(*col, int(255 * opacity)))
+    canvas.paste(layer, (0, 0), layer)
+
+
+def poll_option(
+    canvas: Image.Image,
+    y: int,
+    num: str,
+    label: str,
+    *,
+    opacity: float = 1.0,
+) -> None:
+    """Crisp numbered option — gold numeral + white label, no box."""
+    if opacity <= 0.02:
+        return
+    op = opacity
+    f_num = font(46, True)
+    f_lab = font(40, True)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    # "1 = label" as two-tone for standout
+    left = f"{num} ="
+    tw_n, th_n = measure(left, f_num)
+    tw_l, th_l = measure(label, f_lab)
+    gap = 14
+    total = tw_n + gap + tw_l
+    x0 = (W - total) // 2
+    yy = y
+    for dx, dy, a in ((0, 5, int(180 * op)), (0, 4, int(220 * op))):
+        d.text((x0 + dx, yy + dy), left, font=f_num, fill=(0, 0, 0, a))
+        d.text((x0 + tw_n + gap + dx, yy + dy + 2), label, font=f_lab, fill=(0, 0, 0, a))
+    d.text((x0, yy), left, font=f_num, fill=(*GOLD, int(255 * op)))
+    d.text((x0 + tw_n + gap, yy + 2), label, font=f_lab, fill=(*WHITE, int(255 * op)))
     canvas.paste(layer, (0, 0), layer)
 
 
@@ -187,21 +190,21 @@ def series_badge(canvas: Image.Image, opacity: float = 1.0) -> None:
     canvas.paste(badge, ((W - bw) // 2, 92), badge)
 
 
-def logo_mark(canvas: Image.Image, logo: Image.Image, opacity: float = 0.48) -> Image.Image:
+def logo_mark(canvas: Image.Image, logo: Image.Image, opacity: float = 0.46) -> Image.Image:
     if opacity <= 0.02:
         return canvas
     base = canvas.convert("RGBA")
     mark = logo.copy()
-    mark.thumbnail((96, 96), Image.Resampling.LANCZOS)
+    mark.thumbnail((92, 92), Image.Resampling.LANCZOS)
     if mark.mode != "RGBA":
         mark = mark.convert("RGBA")
     a = mark.split()[-1].point(lambda p: int(p * opacity))
     mark.putalpha(a)
-    base.paste(mark, (W - 128, H - 168), mark)
+    base.paste(mark, (W - 124, H - 164), mark)
     return base.convert("RGB")
 
 
-def soft_grain(canvas: Image.Image, i: int, amount: float = 0.9) -> Image.Image:
+def soft_grain(canvas: Image.Image, i: int, amount: float = 0.8) -> Image.Image:
     rng = np.random.default_rng(i * 11 + 5)
     arr = np.array(canvas).astype(np.float32)
     noise = rng.standard_normal(arr.shape[:2]) * amount
@@ -213,88 +216,95 @@ def frame_at(
     i: int,
     scalp: Image.Image,
     foam: Image.Image,
+    liquid: Image.Image,
     logo: Image.Image,
 ) -> Image.Image:
     t = i / FPS
 
+    # Distinct BG each beat — never same image twice in a row
     if t < S1:
+        # scalp
         bg = grade(
-            ken_burns(scalp, t, 0.0, S1, z0=1.42, z1=1.68, fx0=0.50, fx1=0.54, fy0=0.28, fy1=0.32),
-            contrast=1.26,
-            bright=0.86,
+            ken_burns(scalp, t, 0.0, S1, z0=1.38, z1=1.70, fx0=0.48, fx1=0.56, fy0=0.30, fy1=0.24),
+            contrast=1.28,
+            bright=0.84,
         )
-        canvas = dark_wash(bg, 50, 205)
+        canvas = dark_wash(bg, 48, 208)
     elif t < S2:
-        # Dark-graded foam/grooming visual — hair care, not starfield
+        # foam_hands (grooming)
         bg = grade(
-            ken_burns(foam, t, S1, S2, z0=1.15, z1=1.32, fx0=0.48, fx1=0.52, fy0=0.42, fy1=0.38),
-            contrast=1.18,
-            bright=0.62,
-            color=0.92,
+            ken_burns(foam, t, S1, S2, z0=1.12, z1=1.34, fx0=0.46, fx1=0.54, fy0=0.44, fy1=0.36),
+            contrast=1.20,
+            bright=0.68,
+            color=0.94,
         )
-        canvas = dark_wash(bg, 90, 230)
-        # soft navy gradient wash for readability
-        canvas = Image.blend(canvas, dark_gradient(t), 0.35)
+        canvas = dark_wash(bg, 85, 225)
     elif t < S3:
+        # liquid_gall
         bg = grade(
-            ken_burns(scalp, t, S2, S3, z0=1.62, z1=1.92, fx0=0.48, fx1=0.55, fy0=0.26, fy1=0.22),
-            contrast=1.30,
-            bright=0.80,
+            ken_burns(liquid, t, S2, S3, z0=1.20, z1=1.48, fx0=0.52, fx1=0.44, fy0=0.38, fy1=0.28),
+            contrast=1.26,
+            bright=0.72,
+            color=0.96,
         )
-        canvas = dark_wash(bg, 65, 215)
+        canvas = dark_wash(bg, 70, 220)
         glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         gd = ImageDraw.Draw(glow)
-        gd.rectangle((0, 0, W, H), outline=(255, 110, 55, 40), width=14)
-        glow = glow.filter(ImageFilter.GaussianBlur(12))
+        gd.rectangle((0, 0, W, H), outline=(255, 100, 50, 42), width=14)
+        glow = glow.filter(ImageFilter.GaussianBlur(11))
         canvas = Image.alpha_composite(canvas.convert("RGBA"), glow).convert("RGB")
     elif t < S4:
-        canvas = dark_gradient(t)
-        ghost = grade(
-            ken_burns(scalp, t, S3, S4, z0=1.55, z1=1.68, fx0=0.5, fx1=0.52, fy0=0.30, fy1=0.28),
-            bright=0.45,
+        # foam_hands again OK (not consecutive) — dark-graded grooming, not void/product plate
+        bg = grade(
+            ken_burns(foam, t, S3, S4, z0=1.28, z1=1.52, fx0=0.58, fx1=0.42, fy0=0.30, fy1=0.48),
+            contrast=1.24,
+            bright=0.64,
+            color=0.92,
         )
-        canvas = Image.blend(canvas, dark_wash(ghost, 100, 220), 0.28)
+        canvas = dark_wash(bg, 80, 220)
     else:
-        canvas = dark_gradient(t)
-        ghost = grade(
-            ken_burns(foam, t, S4, DUR, z0=1.20, z1=1.30, fx0=0.5, fx1=0.48, fy0=0.40, fy1=0.36),
-            bright=0.50,
-            color=0.9,
+        # scalp again OK (not consecutive with foam); different crop/zoom
+        bg = grade(
+            ken_burns(scalp, t, S4, DUR, z0=1.55, z1=1.78, fx0=0.54, fx1=0.48, fy0=0.22, fy1=0.30),
+            contrast=1.24,
+            bright=0.78,
         )
-        canvas = Image.blend(canvas, dark_wash(ghost, 110, 235), 0.22)
+        canvas = dark_wash(bg, 75, 218)
 
-    canvas = soft_grain(canvas, i, amount=0.85)
+    canvas = soft_grain(canvas, i, amount=0.75)
     series_badge(canvas, opacity=1.0 if t > 0.08 else ease_out(t / 0.08))
 
     if t < S1:
         op = ease_out(min(1.0, t / 0.2))
         overlay_text(
             canvas,
-            int(H * 0.46),
-            ["אזהרה לפני שאתם קונים", "מינוקסידיל:"],
-            size=46,
-            fill=AMBER,
-            opacity=op,
-            line_gap=18,
-            shadow=5,
-        )
-        overlay_text(
-            canvas,
-            int(H * 0.62),
-            ["הוא לא מחזיר שיער", "שכבר מת."],
-            size=48,
+            int(H * 0.42),
+            ["אם המפרצים או הדילול", "כבר התחילו —"],
+            size=44,
             fill=WHITE,
             opacity=op,
             line_gap=16,
             shadow=5,
+        )
+        overlay_text(
+            canvas,
+            int(H * 0.60),
+            ["אזהרה: מינוקסידיל", "לא מחזיר שיער שמת."],
+            size=44,
+            fill=AMBER,
+            opacity=op,
+            line_gap=16,
+            shadow=5,
+            highlight_line=0,
+            highlight_fill=RED_WARN,
         )
     elif t < S2:
         op = ease_out(min(1.0, (t - S1) / 0.18))
         overlay_text(
             canvas,
             int(H * 0.40),
-            ["אז מה הוא כן עושה?"],
-            size=52,
+            ["מה הוא כן עושה?"],
+            size=54,
             fill=GOLD,
             opacity=op,
             line_gap=14,
@@ -314,8 +324,8 @@ def frame_at(
         op = ease_out(min(1.0, (t - S2) / 0.18))
         overlay_text(
             canvas,
-            int(H * 0.40),
-            ["ברגע שהזקיק מת סופית", "שום חומר בעולם לא יציל אותו."],
+            int(H * 0.38),
+            ["ברגע שהזקיק מת סופית —", "אין דרך להחזיר אותו."],
             size=42,
             fill=WHITE,
             opacity=op,
@@ -326,9 +336,9 @@ def frame_at(
         )
         overlay_text(
             canvas,
-            int(H * 0.60),
-            ["ככל שמחכים,", "חלון ההזדמנויות נסגר."],
-            size=42,
+            int(H * 0.58),
+            ["ככל שמחכים,", "חלון הזמן נסגר."],
+            size=44,
             fill=AMBER,
             opacity=op,
             line_gap=16,
@@ -337,115 +347,110 @@ def frame_at(
             highlight_fill=AMBER,
         )
     elif t < S4:
-        op = ease_out(min(1.0, (t - S3) / 0.18))
+        op = ease_out(min(1.0, (t - S3) / 0.16))
         overlay_text(
             canvas,
-            int(H * 0.36),
-            ["איפה אצלך?"],
-            size=56,
-            fill=GOLD,
-            opacity=op,
-            line_gap=14,
-            shadow=5,
-        )
-        overlay_text(
-            canvas,
-            int(H * 0.48),
-            ["1 = קרחת / דילול", "2 = זקן דליל", "3 = נשירה לנשים"],
-            size=42,
-            fill=WHITE,
-            opacity=op,
-            line_gap=20,
-            shadow=5,
-        )
-        overlay_text(
-            canvas,
-            int(H * 0.72),
-            ["כתבו מספר בתגובות"],
-            size=36,
-            fill=MUTED,
-            opacity=op * 0.95,
-            line_gap=12,
-            shadow=4,
-        )
-    else:
-        op = ease_out(min(1.0, (t - S4) / 0.18))
-        overlay_text(
-            canvas,
-            int(H * 0.44),
-            ["פרק 2 בקרוב:"],
-            size=40,
-            fill=GOLD,
-            opacity=op,
-            line_gap=14,
-            shadow=5,
-        )
-        overlay_text(
-            canvas,
-            int(H * 0.54),
-            ["הטעות שגורמת ל-80%", "להפסיק באמצע."],
+            int(H * 0.32),
+            ["איפה זה תופס אותך?", "כתוב בתגובה:"],
             size=44,
-            fill=WHITE,
+            fill=GOLD,
             opacity=op,
             line_gap=16,
             shadow=5,
         )
+        # Staggered crisp 1/2/3
+        u = max(0.0, t - S3)
+        poll_option(canvas, int(H * 0.50), "1", "מפרצים / דילול", opacity=op * ease_out(min(1.0, u / 0.2)))
+        poll_option(canvas, int(H * 0.58), "2", "זקן דליל", opacity=op * ease_out(min(1.0, max(0.0, u - 0.12) / 0.2)))
+        poll_option(canvas, int(H * 0.66), "3", "נשירה לנשים", opacity=op * ease_out(min(1.0, max(0.0, u - 0.24) / 0.2)))
+    else:
+        op = ease_out(min(1.0, (t - S4) / 0.16))
+        overlay_text(
+            canvas,
+            int(H * 0.40),
+            ["פרק 2 בקרוב:", "הטעות שגורמת ל-80%", "להפסיק באמצע."],
+            size=42,
+            fill=WHITE,
+            opacity=op,
+            line_gap=16,
+            shadow=5,
+            highlight_line=0,
+            highlight_fill=GOLD,
+        )
+        overlay_text(
+            canvas,
+            int(H * 0.66),
+            ["לייק ושמירה אם זה פגע בול."],
+            size=38,
+            fill=AMBER,
+            opacity=op,
+            line_gap=12,
+            shadow=5,
+        )
 
     if t >= S2:
-        canvas = logo_mark(canvas, logo, opacity=min(0.48, (t - S2) / 1.0 * 0.48))
+        canvas = logo_mark(canvas, logo, opacity=min(0.46, (t - S2) / 0.9 * 0.46))
 
     return canvas
 
 
 def make_audio(path: Path) -> None:
-    """Clean low bed + light transition ticks — no rumble/breath noise."""
+    """Dark tension ambient + crisp hits on cuts / warning — no pulse rumble."""
     sr = 44100
     n = int(DUR * sr)
-    rng = np.random.default_rng(41)
+    rng = np.random.default_rng(77)
     t = np.arange(n) / sr
 
-    # Very quiet smoothed tone bed (no broadband rumble)
-    bed = (
-        0.012 * np.sin(2 * np.pi * 55 * t)
-        + 0.007 * np.sin(2 * np.pi * 82 * t + 0.4)
-        + 0.004 * np.sin(2 * np.pi * 110 * t + 1.1)
+    # Slow evolving dark pad (tension, not repetitive pulse)
+    pad = (
+        0.018 * np.sin(2 * np.pi * (42 + 1.2 * np.sin(2 * np.pi * 0.07 * t)) * t)
+        + 0.011 * np.sin(2 * np.pi * (63 + 0.8 * np.sin(2 * np.pi * 0.11 * t + 1.0)) * t + 0.6)
+        + 0.007 * np.sin(2 * np.pi * 94 * t + 1.4)
+        + 0.004 * np.sin(2 * np.pi * 126 * t + 0.3)
     )
-    # tiny filtered hush — far quieter than before
-    hush = rng.standard_normal(n)
-    hush = np.convolve(hush, np.ones(900) / 900, mode="same") * 0.006
-    bed = bed + hush
+    # sparse filtered air — very quiet
+    air = rng.standard_normal(n)
+    air = np.convolve(air, np.ones(1400) / 1400, mode="same") * 0.0045
+    # slow swell on FOMO / teaser
+    swell = 0.55 + 0.45 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.08 * t - 0.8))
+    bed = (pad + air) * swell
 
-    def tick(at: float, amp: float = 0.055) -> None:
+    def hit(at: float, amp: float = 0.09, bright: float = 1100.0) -> None:
         i0 = int(at * sr)
-        length = min(int(0.045 * sr), n - i0)
+        length = min(int(0.09 * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        # soft click + short mid tick
-        click = np.sin(2 * np.pi * 920 * tt) * np.exp(-55 * tt)
-        soft = np.sin(2 * np.pi * 180 * tt) * np.exp(-28 * tt) * 0.55
-        bed[i0 : i0 + length] += amp * (click + soft)
+        click = np.sin(2 * np.pi * bright * tt) * np.exp(-70 * tt)
+        body = np.sin(2 * np.pi * 160 * tt) * np.exp(-32 * tt) * 0.65
+        sub = np.sin(2 * np.pi * 52 * tt) * np.exp(-18 * tt) * 0.4
+        bed[i0 : i0 + length] += amp * (click + body + sub)
 
-    def soft_thump(at: float, amp: float = 0.07) -> None:
+    def warn_hit(at: float) -> None:
+        """Sharper accent for warning line."""
+        hit(at, amp=0.12, bright=1400.0)
         i0 = int(at * sr)
-        length = min(int(0.16 * sr), n - i0)
+        length = min(int(0.22 * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        hit = np.sin(2 * np.pi * 48 * np.exp(-8 * tt) * tt + 0.2) * np.exp(-9 * tt)
-        bed[i0 : i0 + length] += amp * hit
+        disson = (
+            np.sin(2 * np.pi * 185 * tt) * np.exp(-10 * tt)
+            + 0.55 * np.sin(2 * np.pi * 196 * tt) * np.exp(-11 * tt)
+        )
+        bed[i0 : i0 + length] += 0.055 * disson
 
-    soft_thump(0.04, 0.06)
-    tick(S1, 0.05)
-    tick(S2, 0.055)
-    soft_thump(S2 + 0.02, 0.09)  # FOMO emphasis, still clean
-    tick(S3, 0.05)
-    tick(S4, 0.048)
+    hit(0.05, 0.08, 980)
+    hit(S1, 0.09, 1050)
+    hit(S2, 0.10, 1180)
+    warn_hit(S2 + 0.05)  # FOMO / warning slide
+    hit(S3, 0.09, 1020)
+    hit(S4, 0.085, 960)
 
     peak = np.max(np.abs(bed)) + 1e-9
-    bed = bed / peak * 0.55
+    bed = bed / peak * 0.62
     fade_in = int(0.08 * sr)
-    fade_out = int(0.35 * sr)
+    fade_out = int(0.38 * sr)
     bed[:fade_in] *= np.linspace(0, 1, fade_in)
     bed[-fade_out:] *= np.linspace(1, 0, fade_out)
 
@@ -453,34 +458,36 @@ def make_audio(path: Path) -> None:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(sr)
-        w.writeframes(b"".join(struct.pack("<h", int(x * 26000)) for x in np.clip(bed, -1, 1)))
+        w.writeframes(b"".join(struct.pack("<h", int(x * 27000)) for x in np.clip(bed, -1, 1)))
 
 
 def make_cover_still(scalp: Image.Image) -> Image.Image:
     bg = grade(
-        cover_window(scalp, zoom=1.58, focus_x=0.52, focus_y=0.29),
+        cover_window(scalp, zoom=1.55, focus_x=0.52, focus_y=0.28),
         contrast=1.28,
-        bright=0.86,
+        bright=0.84,
     )
-    canvas = dark_wash(bg, 55, 210)
+    canvas = dark_wash(bg, 50, 210)
     series_badge(canvas)
     overlay_text(
         canvas,
-        int(H * 0.46),
-        ["אזהרה לפני שאתם קונים", "מינוקסידיל:"],
-        size=46,
-        fill=AMBER,
-        line_gap=18,
+        int(H * 0.42),
+        ["אם המפרצים או הדילול", "כבר התחילו —"],
+        size=44,
+        fill=WHITE,
+        line_gap=16,
         shadow=5,
     )
     overlay_text(
         canvas,
-        int(H * 0.62),
-        ["הוא לא מחזיר שיער", "שכבר מת."],
-        size=48,
-        fill=WHITE,
+        int(H * 0.60),
+        ["אזהרה: מינוקסידיל", "לא מחזיר שיער שמת."],
+        size=44,
+        fill=AMBER,
         line_gap=16,
         shadow=5,
+        highlight_line=0,
+        highlight_fill=RED_WARN,
     )
     return canvas
 
@@ -494,11 +501,12 @@ def render() -> Path:
 
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     foam = Image.open(ASSETS / "foam_hands.jpg").convert("RGB")
+    liquid = Image.open(ASSETS / "liquid_gall.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
 
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, foam, logo)
+        im = frame_at(i, scalp, foam, liquid, logo)
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
             print(f"  {i}/{N}")
@@ -543,23 +551,22 @@ def render() -> Path:
     ):
         shutil.copy2(src, ship / name)
         shutil.copy2(src, ART / f"DOWNLOAD_{name}")
-    # Convenience alias matching user naming
     shutil.copy2(mp4, ship / "video_1.mp4")
     shutil.copy2(mp4, ART / "DOWNLOAD_video_1.mp4")
 
-    cover.save(ART / "truth_v1_tight_cover.jpg", quality=95)
+    cover.save(ART / "truth_v1_engage_cover.jpg", quality=95)
     for label, sec in (
-        ("hook", 1.0),
-        ("mech", 3.4),
-        ("fomo", 6.0),
-        ("poll", 9.0),
+        ("hook", 1.1),
+        ("mech", 3.8),
+        ("fomo", 6.8),
+        ("poll", 9.5),
         ("teaser", 12.0),
     ):
-        frame_at(int(sec * FPS), scalp, foam, logo).save(ART / f"truth_v1_tight_{label}.jpg", quality=92)
+        frame_at(int(sec * FPS), scalp, foam, liquid, logo).save(
+            ART / f"truth_v1_engage_{label}.jpg", quality=92
+        )
 
-    # cleanup heavy frames
     shutil.rmtree(frames, ignore_errors=True)
-
     print("Wrote", mp4)
     print("Wrote", cover_path)
     return mp4
