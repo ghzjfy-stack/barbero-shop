@@ -38,13 +38,12 @@ MUTED = (190, 196, 210)
 RED_X = (255, 110, 110)
 GREEN_OK = (120, 220, 160)
 
-# Beat map (seconds)
-HOOK_END = 2.4
-APPLY_END = 4.2
-HOOK2_END = 6.0
-MYTH_END = 8.6
-TRUTH_END = 12.2
-PRODUCT_END = 15.4
+# Beat map (seconds) — no floating product sticker on scalp
+HOOK_END = 3.0
+HOOK2_END = 5.2
+MYTH_END = 8.0
+TRUTH_END = 11.8
+PRODUCT_END = 15.2
 # bait → end
 
 
@@ -209,36 +208,27 @@ def frame_at(
     i: int,
     scalp: Image.Image,
     product: Image.Image,
-    foam_hands: Image.Image,
     logo: Image.Image,
 ) -> Image.Image:
     t = i / FPS
 
     if t < HOOK_END:
-        z = 1.4 + 0.5 * ease_out(min(1.0, t / HOOK_END))
-        bg = grade(cover_window(scalp, zoom=z, focus_x=0.52, focus_y=0.30 + 0.05 * math.sin(t)), contrast=1.22, bright=0.86)
-        canvas = dark_wash(bg, 90, 170)
-    elif t < APPLY_END:
-        # Stay on the problem scalp + tiny product inset (avoid salon-shampoo B-roll mismatch)
-        z = 1.55 + 0.12 * math.sin(t * 2.4)
-        bg = grade(cover_window(scalp, zoom=z, focus_x=0.5, focus_y=0.34), contrast=1.18, bright=0.84)
-        canvas = dark_wash(bg, 80, 160)
-        inset = soft_product_plate(product, scale=0.38)
-        ix, iy = (W - inset.width) // 2, int(H * 0.28)
-        canvas_r = canvas.convert("RGBA")
-        canvas_r.paste(inset, (ix, iy), inset)
-        canvas = draw_sparkles(canvas_r.convert("RGB"), t, density=26, seed=5)
+        # Intentional: problem close-up only — cinematic wash, NO product sticker
+        z = 1.45 + 0.42 * ease_out(min(1.0, t / HOOK_END))
+        bg = grade(
+            cover_window(scalp, zoom=z, focus_x=0.52, focus_y=0.30 + 0.04 * math.sin(t)),
+            contrast=1.24,
+            bright=0.84,
+        )
+        canvas = dark_wash(bg, 120, 190)
     elif t < HOOK2_END:
         canvas = navy_stage()
-        canvas = draw_sparkles(canvas, t, density=26, seed=9)
+        canvas = draw_sparkles(canvas, t, density=28, seed=9)
     elif t < MYTH_END:
         canvas = navy_stage()
-        canvas = draw_sparkles(canvas, t, density=20, seed=3)
+        canvas = draw_sparkles(canvas, t, density=22, seed=3)
     elif t < TRUTH_END:
         canvas = navy_stage()
-        life = grade(cover_window(foam_hands, zoom=1.12, focus_x=0.5, focus_y=0.45), bright=0.68, contrast=1.05)
-        life = Image.blend(Image.new("RGB", (W, H), NAVY), life, 0.30)
-        canvas = Image.blend(canvas, life, 0.38)
         canvas = draw_sparkles(canvas, t, density=36, seed=11)
     elif t < PRODUCT_END:
         canvas = navy_stage()
@@ -267,22 +257,19 @@ def frame_at(
     # --- Text ---
     if t < HOOK_END:
         op = ease_out(min(1.0, t / 0.28))
-        chip(canvas, int(H * 0.56), ["מינוקסידיל."], size=64, opacity=op, fill=GOLD, accent=GOLD)
-        chip(canvas, int(H * 0.70), ["כולם שמים —", "אף אחד לא מסביר."], size=44, opacity=op, fill=WHITE)
-    elif t < APPLY_END:
-        op = ease_out(min(1.0, (t - HOOK_END) / 0.22))
-        chip(canvas, int(H * 0.62), ["שמים על הקרקפת —", "והחומר נכנס פנימה"], size=42, opacity=op, fill=WHITE, accent=GOLD)
-        chip(canvas, int(H * 0.78), ["לא קסם. חומר פעיל."], size=40, opacity=op, fill=MUTED)
+        chip(canvas, int(H * 0.54), ["מינוקסידיל"], size=64, opacity=op, fill=GOLD, accent=GOLD)
+        chip(canvas, int(H * 0.68), ["כולם שמים", "אף אחד לא מסביר"], size=44, opacity=op, fill=WHITE)
     elif t < HOOK2_END:
-        op = ease_out(min(1.0, (t - APPLY_END) / 0.22))
-        chip(canvas, int(H * 0.42), ["מה הוא באמת עושה?", "ומה הוא לא עושה בכלל."], size=46, opacity=op, fill=GOLD, accent=GOLD)
+        op = ease_out(min(1.0, (t - HOOK_END) / 0.22))
+        chip(canvas, int(H * 0.40), ["מה הוא באמת עושה?", "ומה הוא לא עושה"], size=46, opacity=op, fill=GOLD, accent=GOLD)
+        chip(canvas, int(H * 0.62), ["לא קסם", "חומר פעיל על הקרקפת"], size=40, opacity=op, fill=MUTED)
     elif t < MYTH_END:
         op = ease_out(min(1.0, (t - HOOK2_END) / 0.25))
-        chip(canvas, int(H * 0.38), ["מיתוס:"], size=42, opacity=op, fill=MUTED)
+        chip(canvas, int(H * 0.38), ["מיתוס"], size=42, opacity=op, fill=MUTED)
         chip(
             canvas,
             int(H * 0.48),
-            ["«מחזיר שיער שכבר מת»", "לא. פשוט לא."],
+            ["מחזיר שיער שכבר מת?", "לא. פשוט לא."],
             size=44,
             opacity=op,
             fill=WHITE,
@@ -290,7 +277,7 @@ def frame_at(
         )
     elif t < TRUTH_END:
         op = ease_out(min(1.0, (t - MYTH_END) / 0.28))
-        chip(canvas, int(H * 0.34), ["האמת:"], size=42, opacity=op, fill=GOLD, accent=GOLD)
+        chip(canvas, int(H * 0.34), ["האמת"], size=42, opacity=op, fill=GOLD, accent=GOLD)
         chip(
             canvas,
             int(H * 0.44),
@@ -300,11 +287,10 @@ def frame_at(
             fill=WHITE,
             accent=GREEN_OK,
         )
-        # Soft urgency — honest, not scare-mongering
         chip(
             canvas,
             int(H * 0.66),
-            ["ככל שמחכים —", "פחות קל לעצור את הדילול"],
+            ["ככל שמחכים", "פחות קל לעצור את הדילול"],
             size=38,
             opacity=op * 0.95,
             fill=MUTED,
@@ -380,7 +366,6 @@ def make_audio(path: Path) -> None:
     thump(0.06, 0.15, 48)
     thump(HOOK_END, 0.12, 70)
     shimmer(HOOK_END + 0.05)
-    thump(APPLY_END, 0.11, 58)
     thump(HOOK2_END, 0.13, 52)
     thump(MYTH_END, 0.12, 88)
     shimmer(MYTH_END)
@@ -412,12 +397,11 @@ def render() -> Path:
 
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     product = Image.open(ASSETS / "rogaine-foam-men.png").convert("RGB")
-    foam_hands = Image.open(ASSETS / "foam_hands.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
 
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, product, foam_hands, logo)
+        im = frame_at(i, scalp, product, logo)
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
             print(f"  {i}/{N}")
@@ -450,7 +434,7 @@ def render() -> Path:
     ]
     subprocess.check_call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    cover = frame_at(int(1.1 * FPS), scalp, product, foam_hands, logo)
+    cover = frame_at(int(1.2 * FPS), scalp, product, logo)
     cover_path = OUT / "MinoxShop_truth_v1_COVER.jpg"
     cover.save(cover_path, quality=95)
 
@@ -464,16 +448,15 @@ def render() -> Path:
         shutil.copy2(src, ART / f"DOWNLOAD_{name}")
 
     for label, sec in (
-        ("hook", 1.1),
-        ("apply", 3.2),
-        ("hook2", 5.1),
-        ("myth", 7.4),
-        ("truth", 10.2),
-        ("product", 13.8),
-        ("bait", 17.0),
+        ("hook", 1.2),
+        ("hook2", 4.0),
+        ("myth", 6.6),
+        ("truth", 9.8),
+        ("product", 13.4),
+        ("bait", 16.8),
     ):
-        frame_at(int(sec * FPS), scalp, product, foam_hands, logo).save(
-            ART / f"truth_v1p_preview_{label}.jpg", quality=92
+        frame_at(int(sec * FPS), scalp, product, logo).save(
+            ART / f"truth_v1c_preview_{label}.jpg", quality=92
         )
 
     print("Wrote", mp4)
