@@ -252,9 +252,16 @@ def frame_at(
         canvas = navy_stage()
         canvas = draw_sparkles(canvas, t, density=52, seed=29)
 
+    # Subtle film grain on background ONLY (never on text — caused stripe artifacts)
+    rng = np.random.default_rng(i * 13 + 2)
+    arr = np.array(canvas).astype(np.float32)
+    noise = rng.standard_normal(arr.shape[:2]) * 1.6
+    arr[..., :3] = np.clip(arr[..., :3] + noise[..., None], 0, 255)
+    canvas = Image.fromarray(arr.astype(np.uint8), "RGB")
+
     series_badge(canvas, opacity=1.0 if t > 0.12 else ease_out(t / 0.12))
 
-    # --- Text ---
+    # --- Text (clean, no grain) ---
     if t < HOOK_END:
         op = ease_out(min(1.0, t / 0.28))
         chip(canvas, int(H * 0.54), ["מינוקסידיל"], size=64, opacity=op, fill=GOLD, accent=GOLD)
@@ -330,11 +337,7 @@ def frame_at(
     if t >= TRUTH_END:
         canvas = logo_mark(canvas, logo, opacity=min(0.9, (t - TRUTH_END) / 0.55))
 
-    rng = np.random.default_rng(i * 13 + 2)
-    arr = np.array(canvas).astype(np.float32)
-    noise = rng.standard_normal(arr.shape[:2]) * 4.2
-    arr[..., :3] = np.clip(arr[..., :3] + noise[..., None], 0, 255)
-    return Image.fromarray(arr.astype(np.uint8), "RGB")
+    return canvas
 
 
 def make_audio(path: Path) -> None:
