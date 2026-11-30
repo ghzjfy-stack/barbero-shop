@@ -38,12 +38,13 @@ MUTED = (190, 196, 210)
 RED_X = (255, 110, 110)
 GREEN_OK = (120, 220, 160)
 
-# Beat map (seconds) — no floating product sticker on scalp
-HOOK_END = 3.0
-HOOK2_END = 5.2
-MYTH_END = 8.0
-TRUTH_END = 11.8
-PRODUCT_END = 15.2
+# Beat map (seconds) — cover-grade hook loop, no product sticker on scalp
+HOOK_END = 2.2          # מינוקסידיל
+HOOK_MYTH_END = 4.0     # לא מחזיר שיער מת
+HOOK_Q_END = 5.6        # אז מה כן עושה?
+MYTH_END = 8.2
+TRUTH_END = 12.0
+PRODUCT_END = 15.4
 # bait → end
 
 
@@ -119,11 +120,17 @@ def draw_sparkles(base: Image.Image, t: float, density: int = 28, seed: int = 7)
     return Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
 
 
-def dark_wash(bg: Image.Image, top_a: int = 100, bot_a: int = 165) -> Image.Image:
+def dark_wash(bg: Image.Image, top_a: int = 70, bot_a: int = 200) -> Image.Image:
+    """Light top (scalp reads) + deep bottom wash for premium text hierarchy."""
     wash = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     wd = ImageDraw.Draw(wash)
-    wd.rectangle((0, 0, W, int(H * 0.52)), fill=(0, 0, 0, top_a))
-    wd.rectangle((0, int(H * 0.52), W, H), fill=(0, 0, 0, bot_a))
+    for y in range(H):
+        if y < int(H * 0.42):
+            a = int(top_a * (y / max(1, int(H * 0.42))))
+        else:
+            t = (y - int(H * 0.42)) / max(1, H - int(H * 0.42))
+            a = int(top_a + (bot_a - top_a) * (t ** 0.85))
+        wd.line((0, y, W, y), fill=(0, 0, 0, a))
     return Image.alpha_composite(bg.convert("RGBA"), wash).convert("RGB")
 
 
@@ -137,31 +144,61 @@ def chip(
     opacity: float = 1.0,
     slide: float = 0.0,
     accent: tuple[int, int, int] | None = None,
+    outline_w: int = 2,
+    pad_y: int = 18,
+    hero: bool = False,
 ) -> None:
     if opacity <= 0.02:
         return
     fnt = font(size, True)
     widths = [measure(ln, fnt)[0] for ln in lines]
     max_w = max(widths) if widths else 0
-    line_h = measure("מג", fnt)[1] + 12
-    box_w = min(W - 64, max_w + 56)
-    box_h = line_h * len(lines) + 36
+    line_h = measure("מג", fnt)[1] + (16 if hero else 12)
+    box_w = min(W - 64, max_w + (72 if hero else 56))
+    box_h = line_h * len(lines) + pad_y * 2
     x = (W - box_w) // 2 + int(slide)
     plate = Image.new("RGBA", (box_w, box_h), (0, 0, 0, 0))
     pd = ImageDraw.Draw(plate)
-    alpha = int(185 * opacity)
-    pd.rounded_rectangle((0, 0, box_w - 1, box_h - 1), radius=22, fill=(10, 16, 28, alpha))
+    alpha = int((200 if hero else 185) * opacity)
+    pd.rounded_rectangle((0, 0, box_w - 1, box_h - 1), radius=24 if hero else 20, fill=(8, 12, 22, alpha))
     outline = accent or GOLD_SOFT
     pd.rounded_rectangle(
         (0, 0, box_w - 1, box_h - 1),
-        radius=22,
-        outline=(*outline, int(210 * opacity)),
-        width=3,
+        radius=24 if hero else 20,
+        outline=(*outline, int(230 * opacity)),
+        width=outline_w,
     )
     for i, ln in enumerate(lines):
         tw, _ = measure(ln, fnt)
-        pd.text(((box_w - tw) // 2, 18 + i * line_h), ln, font=fnt, fill=(*fill, int(255 * opacity)))
+        pd.text(((box_w - tw) // 2, pad_y + i * line_h), ln, font=fnt, fill=(*fill, int(255 * opacity)))
     canvas.paste(plate, (x, y), plate)
+
+
+def cover_sparks(base: Image.Image, seed: int = 41) -> Image.Image:
+    """4–6 restrained sparks near thinning focus — never on letterforms."""
+    rng = random.Random(seed)
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    spots = [
+        (int(W * 0.38), int(H * 0.28)),
+        (int(W * 0.62), int(H * 0.26)),
+        (int(W * 0.48), int(H * 0.34)),
+        (int(W * 0.55), int(H * 0.22)),
+        (int(W * 0.42), int(H * 0.40)),
+        (int(W * 0.58), int(H * 0.38)),
+    ]
+    for i, (x, y) in enumerate(spots):
+        x += rng.randint(-12, 12)
+        y += rng.randint(-10, 10)
+        size = 2 + (i % 2)
+        alpha = 140 if i % 2 == 0 else 90
+        col = (*GOLD, alpha)
+        d.ellipse((x - size, y - size, x + size, y + size), fill=col)
+        if i % 3 == 0:
+            d.line((x - size - 3, y, x + size + 3, y), fill=col, width=1)
+            d.line((x, y - size - 3, x, y + size + 3), fill=col, width=1)
+    layer = layer.filter(ImageFilter.GaussianBlur(0.45))
+    return Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
 
 
 def soft_product_plate(product: Image.Image, scale: float = 1.0) -> Image.Image:
@@ -212,18 +249,17 @@ def frame_at(
 ) -> Image.Image:
     t = i / FPS
 
-    if t < HOOK_END:
-        # Intentional: problem close-up only — cinematic wash, NO product sticker
-        z = 1.45 + 0.42 * ease_out(min(1.0, t / HOOK_END))
+    if t < HOOK_Q_END:
+        # Problem close-up through the open question — cinematic, NO product sticker
+        z = 1.48 + 0.38 * ease_out(min(1.0, t / HOOK_Q_END))
         bg = grade(
-            cover_window(scalp, zoom=z, focus_x=0.52, focus_y=0.30 + 0.04 * math.sin(t)),
-            contrast=1.24,
-            bright=0.84,
+            cover_window(scalp, zoom=z, focus_x=0.52, focus_y=0.30 + 0.03 * math.sin(t)),
+            contrast=1.26,
+            bright=0.86,
         )
-        canvas = dark_wash(bg, 120, 190)
-    elif t < HOOK2_END:
-        canvas = navy_stage()
-        canvas = draw_sparkles(canvas, t, density=28, seed=9)
+        canvas = dark_wash(bg, 55, 205)
+        if t > 0.4:
+            canvas = cover_sparks(canvas, seed=41 + int(t * 3))
     elif t < MYTH_END:
         canvas = navy_stage()
         canvas = draw_sparkles(canvas, t, density=22, seed=3)
@@ -263,15 +299,49 @@ def frame_at(
 
     # --- Text (clean, no grain) ---
     if t < HOOK_END:
-        op = ease_out(min(1.0, t / 0.28))
-        chip(canvas, int(H * 0.54), ["מינוקסידיל"], size=64, opacity=op, fill=GOLD, accent=GOLD)
-        chip(canvas, int(H * 0.68), ["כולם שמים", "אף אחד לא מסביר"], size=44, opacity=op, fill=WHITE)
-    elif t < HOOK2_END:
-        op = ease_out(min(1.0, (t - HOOK_END) / 0.22))
-        chip(canvas, int(H * 0.40), ["מה הוא באמת עושה?", "ומה הוא לא עושה"], size=46, opacity=op, fill=GOLD, accent=GOLD)
-        chip(canvas, int(H * 0.62), ["לא קסם", "חומר פעיל על הקרקפת"], size=40, opacity=op, fill=MUTED)
+        op = ease_out(min(1.0, t / 0.25))
+        chip(
+            canvas,
+            int(H * 0.50),
+            ["מינוקסידיל"],
+            size=72,
+            opacity=op,
+            fill=GOLD,
+            accent=GOLD,
+            outline_w=4,
+            pad_y=22,
+            hero=True,
+        )
+    elif t < HOOK_MYTH_END:
+        op = ease_out(min(1.0, (t - HOOK_END) / 0.2))
+        chip(
+            canvas,
+            int(H * 0.50),
+            ["מינוקסידיל"],
+            size=64,
+            opacity=0.55,
+            fill=GOLD,
+            accent=GOLD_SOFT,
+            outline_w=2,
+            hero=True,
+        )
+        chip(canvas, int(H * 0.64), ["לא מחזיר שיער מת"], size=44, opacity=op, fill=WHITE, outline_w=2)
+    elif t < HOOK_Q_END:
+        op = ease_out(min(1.0, (t - HOOK_MYTH_END) / 0.2))
+        chip(canvas, int(H * 0.52), ["לא מחזיר שיער מת"], size=40, opacity=0.45, fill=MUTED, outline_w=2)
+        chip(
+            canvas,
+            int(H * 0.64),
+            ["אז מה כן עושה?"],
+            size=50,
+            opacity=op,
+            fill=GOLD,
+            accent=GOLD,
+            outline_w=3,
+            hero=True,
+        )
     elif t < MYTH_END:
-        op = ease_out(min(1.0, (t - HOOK2_END) / 0.25))
+        op = ease_out(min(1.0, (t - HOOK_Q_END) / 0.22))
         chip(canvas, int(H * 0.38), ["מיתוס"], size=42, opacity=op, fill=MUTED)
         chip(
             canvas,
@@ -369,7 +439,9 @@ def make_audio(path: Path) -> None:
     thump(0.06, 0.15, 48)
     thump(HOOK_END, 0.12, 70)
     shimmer(HOOK_END + 0.05)
-    thump(HOOK2_END, 0.13, 52)
+    thump(HOOK_MYTH_END, 0.11, 58)
+    thump(HOOK_Q_END, 0.13, 52)
+    shimmer(HOOK_Q_END)
     thump(MYTH_END, 0.12, 88)
     shimmer(MYTH_END)
     thump(TRUTH_END, 0.13, 50)
@@ -389,6 +461,37 @@ def make_audio(path: Path) -> None:
         w.setsampwidth(2)
         w.setframerate(sr)
         w.writeframes(b"".join(struct.pack("<h", int(x * 28000)) for x in np.clip(bed, -1, 1)))
+
+
+def make_cover_still(scalp: Image.Image) -> Image.Image:
+    """Dedicated 10/10 cover: name → myth smash → open loop question."""
+    bg = grade(cover_window(scalp, zoom=1.52, focus_x=0.52, focus_y=0.30), contrast=1.28, bright=0.87)
+    canvas = dark_wash(bg, 50, 210)
+    canvas = cover_sparks(canvas, seed=77)
+    series_badge(canvas, opacity=1.0)
+    chip(
+        canvas,
+        int(H * 0.50),
+        ["מינוקסידיל"],
+        size=72,
+        fill=GOLD,
+        accent=GOLD,
+        outline_w=4,
+        pad_y=22,
+        hero=True,
+    )
+    chip(canvas, int(H * 0.64), ["לא מחזיר שיער מת"], size=44, fill=WHITE, outline_w=2)
+    chip(
+        canvas,
+        int(H * 0.76),
+        ["אז מה כן עושה?"],
+        size=46,
+        fill=GOLD,
+        accent=GOLD,
+        outline_w=3,
+        hero=True,
+    )
+    return canvas
 
 
 def render() -> Path:
@@ -437,9 +540,9 @@ def render() -> Path:
     ]
     subprocess.check_call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    cover = frame_at(int(1.2 * FPS), scalp, product, logo)
+    cover = make_cover_still(scalp)
     cover_path = OUT / "MinoxShop_truth_v1_COVER.jpg"
-    cover.save(cover_path, quality=95)
+    cover.save(cover_path, quality=95, optimize=True)
 
     ART.mkdir(parents=True, exist_ok=True)
     ship = ROOT / "reels" / "minox-truth-v1"
@@ -450,16 +553,18 @@ def render() -> Path:
         shutil.copy2(src, ship / name)
         shutil.copy2(src, ART / f"DOWNLOAD_{name}")
 
+    cover.save(ART / "truth_v1_cover10.jpg", quality=95)
     for label, sec in (
-        ("hook", 1.2),
-        ("hook2", 4.0),
-        ("myth", 6.6),
-        ("truth", 9.8),
-        ("product", 13.4),
+        ("hook", 1.1),
+        ("mythline", 3.1),
+        ("question", 4.8),
+        ("myth", 6.8),
+        ("truth", 10.0),
+        ("product", 13.6),
         ("bait", 16.8),
     ):
         frame_at(int(sec * FPS), scalp, product, logo).save(
-            ART / f"truth_v1c_preview_{label}.jpg", quality=92
+            ART / f"truth_v10_preview_{label}.jpg", quality=92
         )
 
     print("Wrote", mp4)
