@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""MinoxShop — האמת על מינוקס | פרק 1 (wow / kinetic cut).
+"""MinoxShop — האמת על מינוקס · פרק 1 (calm premium story cut).
 
-~15s · 1080×1920 · Hebrew RTL · cinematic story teaser.
-Big type hierarchy, soft dissolves, punch motion — not a slide deck.
+~15s · 1080×1920 · Hebrew RTL · living plates, gentle motion.
+Clean copy, soft camera, pleasant storytelling — not a slide deck.
 """
 
 from __future__ import annotations
@@ -57,10 +57,10 @@ def rtl_end(text: str) -> str:
     return text
 
 
+# Clean story copy — no orphan hyphens/colons that flip in RTL
 CLIFF = f"בפרק 2 הטעות שגורמת {L80} להפסיק"
-# Tight closer: poll + one punch line (no stacked colon/hyphen clutter)
 EP2_END = [
-    rtl_end(f"בפרק 2 נחשוף את הטעות של {PCT80}"),
+    f"בפרק 2 נחשוף את הטעות של {PCT80}",
 ]
 
 
@@ -84,13 +84,9 @@ def ease_in_out(t: float) -> float:
 
 
 def pop(t: float) -> float:
-    """Overshoot scale for kinetic type."""
+    """Soft scale-in for type — calm story, no rubber-band overshoot."""
     t = max(0.0, min(1.0, t))
-    if t < 0.55:
-        u = t / 0.55
-        return 0.82 + 0.26 * ease_out(u)
-    u = (t - 0.55) / 0.45
-    return 1.08 - 0.08 * ease_out(u)
+    return 0.94 + 0.06 * ease_out(t)
 
 
 def measure(text: str, fnt: ImageFont.ImageFont) -> tuple[int, int]:
@@ -148,58 +144,58 @@ def live_cam(
     buzz: float = 0.0,
     drift: float = 1.0,
 ) -> Image.Image:
-    """Handheld / living camera — multi-frequency drift, not a linear Ken Burns slide."""
+    """Gentle living camera — slow breath/drift for a calm story feel."""
     span = max(0.001, t1 - t0)
     local = max(0.0, t - t0)
     u = ease_in_out(max(0.0, min(1.0, local / span)))
-    # slow push + breathing zoom + micro pulses
-    breath = 0.018 * math.sin(local * 2.3) + 0.010 * math.sin(local * 5.1 + 0.7)
-    pulse = 0.012 * math.sin(local * 9.4 + 1.2) * drift
-    zoom = z0 + (z1 - z0) * u + breath + pulse
-    # wandering focus (operator hands, not tripod)
+    # soft breath only — no jittery high-frequency pulses
+    breath = 0.010 * math.sin(local * 1.6) + 0.005 * math.sin(local * 3.1 + 0.7)
+    zoom = z0 + (z1 - z0) * u + breath * drift
     fx = (
         fx0 + (fx1 - fx0) * u
-        + 0.035 * drift * math.sin(local * 1.7 + 0.4)
-        + 0.018 * drift * math.sin(local * 3.9 + 1.1)
+        + 0.018 * drift * math.sin(local * 1.15 + 0.4)
+        + 0.008 * drift * math.sin(local * 2.4 + 1.1)
     )
     fy = (
         fy0 + (fy1 - fy0) * u
-        + 0.028 * drift * math.cos(local * 1.5 + 0.2)
-        + 0.014 * drift * math.cos(local * 4.6 + 0.9)
+        + 0.014 * drift * math.cos(local * 1.05 + 0.2)
+        + 0.006 * drift * math.cos(local * 2.7 + 0.9)
     )
+    # clipper "buzz" stays slow and tiny — pleasant, not seizure
     if buzz > 0.01:
-        fx += 0.012 * buzz * math.sin(local * 48.0)
-        fy += 0.010 * buzz * math.cos(local * 41.0)
-        zoom += 0.008 * buzz * abs(math.sin(local * 36.0))
+        fx += 0.004 * buzz * math.sin(local * 11.0)
+        fy += 0.003 * buzz * math.cos(local * 9.5)
+        zoom += 0.002 * buzz * abs(math.sin(local * 8.0))
     fx = max(0.05, min(0.95, fx))
     fy = max(0.05, min(0.95, fy))
     return cover_window(im, zoom=max(1.05, zoom), focus_x=fx, focus_y=fy)
 
 
 def apply_shake(im: Image.Image, amount: float, t: float) -> Image.Image:
-    if amount < 0.01:
+    """Very soft sway — story pacing, not a phone-in-a-blender."""
+    if amount < 0.02:
         return im
-    dx = int(amount * 12 * math.sin(t * 58))
-    dy = int(amount * 9 * math.cos(t * 47))
+    dx = int(amount * 4 * math.sin(t * 9.5))
+    dy = int(amount * 3 * math.cos(t * 7.8))
     base = Image.new("RGB", (W, H), (12, 10, 10))
     base.paste(im, (dx, dy))
     return base
 
 
-def light_sweep(im: Image.Image, t: float, strength: float = 0.22) -> Image.Image:
-    """Soft moving specular — sells 'live camera' instead of a freeze frame."""
+def light_sweep(im: Image.Image, t: float, strength: float = 0.12) -> Image.Image:
+    """Subtle moving light — calm premium feel."""
     if strength <= 0.02:
         return im
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    cx = int((0.15 + 0.70 * ((math.sin(t * 0.9) + 1) * 0.5)) * W)
-    for i, a in enumerate((18, 12, 7)):
-        pad = 90 + i * 70
+    cx = int((0.22 + 0.56 * ((math.sin(t * 0.55) + 1) * 0.5)) * W)
+    for i, a in enumerate((10, 6, 3)):
+        pad = 110 + i * 80
         d.ellipse(
-            (cx - pad, -120, cx + pad, H + 120),
+            (cx - pad, -140, cx + pad, H + 140),
             fill=(255, 236, 210, int(a * strength * 4)),
         )
-    layer = layer.filter(ImageFilter.GaussianBlur(55))
+    layer = layer.filter(ImageFilter.GaussianBlur(70))
     return Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
 
 
@@ -243,17 +239,18 @@ def build_live_plate(still: Path, out_mp4: Path, seconds: float = 4.0, mode: str
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
     # Organic zoompan expressions (not a straight zoom)
     if mode == "buzz":
-        z = "1.15+0.08*sin(on/12)+0.03*sin(on/3)"
-        x = "iw/2-(iw/zoom/2)+40*sin(on/8)+18*sin(on/2)"
-        y = "ih/2-(ih/zoom/2)+28*cos(on/9)+14*cos(on/2.5)"
+        # Soft clipper energy — slow sway, not vibration
+        z = "1.12+0.04*sin(on/28)+0.015*sin(on/14)"
+        x = "iw/2-(iw/zoom/2)+22*sin(on/24)+8*sin(on/12)"
+        y = "ih/2-(ih/zoom/2)+16*cos(on/26)+6*cos(on/13)"
     elif mode == "orbit":
-        z = "1.08+0.06*sin(on/20)"
-        x = "iw/2-(iw/zoom/2)+55*sin(on/18)"
-        y = "ih/2-(ih/zoom/2)+35*cos(on/22)"
+        z = "1.06+0.035*sin(on/32)"
+        x = "iw/2-(iw/zoom/2)+28*sin(on/30)"
+        y = "ih/2-(ih/zoom/2)+18*cos(on/34)"
     else:  # drift
-        z = "1.2+0.12*sin(on/25)+0.04*sin(on/7)"
-        x = "iw/2-(iw/zoom/2)+48*sin(on/17)+20*sin(on/5)"
-        y = "ih/2-(ih/zoom/2)+36*cos(on/19)+16*cos(on/6)"
+        z = "1.14+0.06*sin(on/36)+0.02*sin(on/18)"
+        x = "iw/2-(iw/zoom/2)+26*sin(on/28)+10*sin(on/14)"
+        y = "ih/2-(ih/zoom/2)+18*cos(on/30)+8*cos(on/15)"
     vf = (
         f"scale=2400:-1,"
         f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={W}x{H}:fps={FPS},"
@@ -395,7 +392,7 @@ def series_mark(canvas: Image.Image, opacity: float = 1.0) -> None:
     if opacity < 0.05:
         return
     fnt = font(22)
-    text = "האמת על מינוקס  |  פרק 1"
+    text = "האמת על מינוקס  ·  פרק 1"
     tw, th = measure(text, fnt)
     x = (W - tw) // 2
     y = 96
@@ -447,7 +444,7 @@ def plate(im, t, t0, t1, **kb) -> Image.Image:
         # Plate already has living motion — only add clipper buzz shake if needed
         bg = video.at(t)
         if buzz > 0.05:
-            bg = apply_shake(bg, min(1.0, buzz * 0.45), t)
+            bg = apply_shake(bg, min(0.35, buzz * 0.25), t)
     else:
         bg = live_cam(im, t, t0, t1, buzz=buzz, drift=drift, **kb)
     bg = grade(bg, **g)
@@ -481,39 +478,39 @@ def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
 def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) -> Image.Image:
     t = i / FPS
     loops = loops or {}
-    # Snappier cuts — less soft PowerPoint dissolve
-    xfade = 0.22
-    cut = 0.14
+    # Soft story dissolves — pleasant, not whip-cut
+    xfade = 0.38
+    cut = 0.28
 
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
-        z0=1.42, z1=1.88, fx0=0.44, fx1=0.60, fy0=0.34, fy1=0.20,
-        grade={"contrast": 1.38, "bright": 0.82, "color": 0.98}, wash=1.02,
-        drift=1.15, sweep=0.20, video=loops.get("scalp"),
+        z0=1.40, z1=1.72, fx0=0.46, fx1=0.56, fy0=0.34, fy1=0.24,
+        grade={"contrast": 1.34, "bright": 0.84, "color": 0.98}, wash=1.00,
+        drift=0.75, sweep=0.10, video=loops.get("scalp"),
     )
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
-        z0=1.12, z1=1.42, fx0=0.42, fx1=0.58, fy0=0.48, fy1=0.32,
-        grade={"contrast": 1.28, "bright": 0.66, "color": 0.96}, wash=1.06,
-        drift=1.05, sweep=0.24, video=loops.get("foam"),
+        z0=1.12, z1=1.32, fx0=0.44, fx1=0.54, fy0=0.46, fy1=0.36,
+        grade={"contrast": 1.26, "bright": 0.70, "color": 0.97}, wash=1.02,
+        drift=0.70, sweep=0.12, video=loops.get("foam"),
     )
     p3 = plate(
         clipper, t, S2, S3 + xfade,
-        z0=1.16, z1=1.58, fx0=0.54, fx1=0.40, fy0=0.40, fy1=0.24,
-        grade={"contrast": 1.36, "bright": 0.72, "color": 0.96}, wash=1.04,
-        buzz=0.85, drift=0.9, sweep=0.14, video=loops.get("clipper"),
+        z0=1.16, z1=1.40, fx0=0.52, fx1=0.44, fy0=0.38, fy1=0.28,
+        grade={"contrast": 1.32, "bright": 0.74, "color": 0.96}, wash=1.02,
+        buzz=0.28, drift=0.65, sweep=0.08, video=loops.get("clipper"),
     )
     p4 = plate(
         product, t, S3 - xfade, S4 + xfade,
-        z0=1.06, z1=1.30, fx0=0.52, fx1=0.44, fy0=0.50, fy1=0.38,
-        grade={"contrast": 1.30, "bright": 0.72, "color": 1.05}, wash=1.12,
-        drift=0.85, sweep=0.28, video=loops.get("product"),
+        z0=1.06, z1=1.20, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.42,
+        grade={"contrast": 1.28, "bright": 0.76, "color": 1.04}, wash=1.08,
+        drift=0.60, sweep=0.14, video=loops.get("product"),
     )
     p5 = plate(
         scalp, t, S4 - xfade, DUR + 0.1,
-        z0=1.46, z1=1.72, fx0=0.42, fx1=0.58, fy0=0.28, fy1=0.36,
-        grade={"contrast": 1.36, "bright": 0.82, "color": 0.98}, wash=0.98,
-        drift=1.0, sweep=0.16, video=loops.get("scalp"),
+        z0=1.44, z1=1.60, fx0=0.44, fx1=0.54, fy0=0.30, fy1=0.34,
+        grade={"contrast": 1.32, "bright": 0.84, "color": 0.98}, wash=0.96,
+        drift=0.70, sweep=0.09, video=loops.get("scalp"),
     )
 
     if t < S1:
@@ -524,9 +521,9 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
     elif t < S3:
         u = ease_in_out((t - S2) / cut) if t < S2 + cut else 1.0
         canvas = crossfade(p2, p3, u)
-        pulse = beat_op(t, S2, S3, 0.5)
-        canvas = flash_red(canvas, pulse * 0.85)
-        canvas = apply_shake(canvas, 0.55 + 0.35 * pulse, t)
+        pulse = beat_op(t, S2, S3, 0.55)
+        canvas = flash_red(canvas, pulse * 0.35)
+        canvas = apply_shake(canvas, 0.12 + 0.08 * pulse, t)
     elif t < S4:
         if t < S3 + xfade:
             canvas = crossfade(p3, p4, ease_in_out((t - S3) / xfade))
@@ -537,7 +534,7 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
     else:
         canvas = p5
 
-    canvas = soft_grain(canvas, i, amount=1.15)
+    canvas = soft_grain(canvas, i, amount=0.65)
     series_mark(canvas, opacity=0.92 if t > 0.12 else ease_out(t / 0.12))
 
     # —— kinetic story type ——
@@ -553,9 +550,8 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
         )
         draw_lines(
             canvas, int(H * 0.60),
-            [rtl_end("ומפספסים את האמת הזאת:")],
+            ["ומפספסים את האמת הזאת"],
             size=44, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
-            tracking_boost=True,
         )
     elif t < S2:
         o1 = beat_op(t, S1, S2, 0.38)
@@ -612,17 +608,17 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
         draw_lines(
             canvas, int(H * 0.32),
             [rtl_end("איפה זה תופס אותך?")],
-            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.44),
-            ["1 מפרצים  ·  2 זקן  ·  3 נשירה"],
-            size=40, fill=GOLD, opacity=o1, line_gap=10, align="center",
+            ["1 מפרצים   2 זקן   3 נשירה"],
+            size=38, fill=GOLD, opacity=o1, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.62),
             EP2_END,
-            size=38, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            size=36, fill=AMBER, opacity=o2, line_gap=12, align="center",
         )
 
     if t >= S3:
@@ -731,8 +727,8 @@ def make_cover_still(scalp: Image.Image) -> Image.Image:
     )
     draw_lines(
         canvas, int(H * 0.60),
-        [rtl_end("ומפספסים את האמת הזאת:")],
-        size=44, fill=AMBER, opacity=1.0, line_gap=10, tracking_boost=True,
+        ["ומפספסים את האמת הזאת"],
+        size=44, fill=AMBER, opacity=1.0, line_gap=10,
     )
     return canvas
 
