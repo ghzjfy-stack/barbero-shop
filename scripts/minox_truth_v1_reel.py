@@ -7,6 +7,7 @@ Big type hierarchy, soft dissolves, punch motion — not a slide deck.
 
 from __future__ import annotations
 
+import math
 import shutil
 import struct
 import subprocess
@@ -121,6 +122,7 @@ def ken_burns(
     fy0: float,
     fy1: float,
 ) -> Image.Image:
+    """Legacy linear push — prefer live_cam for non-slideshow motion."""
     span = max(0.001, t1 - t0)
     u = ease_in_out(max(0.0, min(1.0, (t - t0) / span)))
     return cover_window(
@@ -129,6 +131,148 @@ def ken_burns(
         focus_x=fx0 + (fx1 - fx0) * u,
         focus_y=fy0 + (fy1 - fy0) * u,
     )
+
+
+def live_cam(
+    im: Image.Image,
+    t: float,
+    t0: float,
+    t1: float,
+    *,
+    z0: float,
+    z1: float,
+    fx0: float,
+    fx1: float,
+    fy0: float,
+    fy1: float,
+    buzz: float = 0.0,
+    drift: float = 1.0,
+) -> Image.Image:
+    """Handheld / living camera — multi-frequency drift, not a linear Ken Burns slide."""
+    span = max(0.001, t1 - t0)
+    local = max(0.0, t - t0)
+    u = ease_in_out(max(0.0, min(1.0, local / span)))
+    # slow push + breathing zoom + micro pulses
+    breath = 0.018 * math.sin(local * 2.3) + 0.010 * math.sin(local * 5.1 + 0.7)
+    pulse = 0.012 * math.sin(local * 9.4 + 1.2) * drift
+    zoom = z0 + (z1 - z0) * u + breath + pulse
+    # wandering focus (operator hands, not tripod)
+    fx = (
+        fx0 + (fx1 - fx0) * u
+        + 0.035 * drift * math.sin(local * 1.7 + 0.4)
+        + 0.018 * drift * math.sin(local * 3.9 + 1.1)
+    )
+    fy = (
+        fy0 + (fy1 - fy0) * u
+        + 0.028 * drift * math.cos(local * 1.5 + 0.2)
+        + 0.014 * drift * math.cos(local * 4.6 + 0.9)
+    )
+    if buzz > 0.01:
+        fx += 0.012 * buzz * math.sin(local * 48.0)
+        fy += 0.010 * buzz * math.cos(local * 41.0)
+        zoom += 0.008 * buzz * abs(math.sin(local * 36.0))
+    fx = max(0.05, min(0.95, fx))
+    fy = max(0.05, min(0.95, fy))
+    return cover_window(im, zoom=max(1.05, zoom), focus_x=fx, focus_y=fy)
+
+
+def apply_shake(im: Image.Image, amount: float, t: float) -> Image.Image:
+    if amount < 0.01:
+        return im
+    dx = int(amount * 12 * math.sin(t * 58))
+    dy = int(amount * 9 * math.cos(t * 47))
+    base = Image.new("RGB", (W, H), (12, 10, 10))
+    base.paste(im, (dx, dy))
+    return base
+
+
+def light_sweep(im: Image.Image, t: float, strength: float = 0.22) -> Image.Image:
+    """Soft moving specular — sells 'live camera' instead of a freeze frame."""
+    if strength <= 0.02:
+        return im
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cx = int((0.15 + 0.70 * ((math.sin(t * 0.9) + 1) * 0.5)) * W)
+    for i, a in enumerate((18, 12, 7)):
+        pad = 90 + i * 70
+        d.ellipse(
+            (cx - pad, -120, cx + pad, H + 120),
+            fill=(255, 236, 210, int(a * strength * 4)),
+        )
+    layer = layer.filter(ImageFilter.GaussianBlur(55))
+    return Image.alpha_composite(im.convert("RGBA"), layer).convert("RGB")
+
+
+class VideoLoop:
+    """Sample a short looping mp4 as a living background plate (JPEG sequence on disk)."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.dir = OUT / f"_vl_{self.path.stem}"
+        self.n = 0
+        self._load()
+
+    def _load(self) -> None:
+        if self.dir.exists():
+            shutil.rmtree(self.dir)
+        self.dir.mkdir(parents=True)
+        subprocess.check_call(
+            [
+                "ffmpeg", "-y", "-i", str(self.path),
+                "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}",
+                "-q:v", "3",
+                str(self.dir / "f_%05d.jpg"),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.n = len(list(self.dir.glob("f_*.jpg")))
+        if self.n < 1:
+            raise RuntimeError(f"no frames from {self.path}")
+
+    def at(self, t: float) -> Image.Image:
+        idx = int(t * FPS) % self.n
+        return Image.open(self.dir / f"f_{idx + 1:05d}.jpg").convert("RGB")
+
+    def cleanup(self) -> None:
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def build_live_plate(still: Path, out_mp4: Path, seconds: float = 4.0, mode: str = "drift") -> Path:
+    """Bake a short looping 'video plate' from a still — video-inside-video source."""
+    out_mp4.parent.mkdir(parents=True, exist_ok=True)
+    # Organic zoompan expressions (not a straight zoom)
+    if mode == "buzz":
+        z = "1.15+0.08*sin(on/12)+0.03*sin(on/3)"
+        x = "iw/2-(iw/zoom/2)+40*sin(on/8)+18*sin(on/2)"
+        y = "ih/2-(ih/zoom/2)+28*cos(on/9)+14*cos(on/2.5)"
+    elif mode == "orbit":
+        z = "1.08+0.06*sin(on/20)"
+        x = "iw/2-(iw/zoom/2)+55*sin(on/18)"
+        y = "ih/2-(ih/zoom/2)+35*cos(on/22)"
+    else:  # drift
+        z = "1.2+0.12*sin(on/25)+0.04*sin(on/7)"
+        x = "iw/2-(iw/zoom/2)+48*sin(on/17)+20*sin(on/5)"
+        y = "ih/2-(ih/zoom/2)+36*cos(on/19)+16*cos(on/6)"
+    vf = (
+        f"scale=2400:-1,"
+        f"zoompan=z='{z}':x='{x}':y='{y}':d=1:s={W}x{H}:fps={FPS},"
+        f"unsharp=5:5:0.6:5:5:0.0"
+    )
+    subprocess.check_call(
+        [
+            "ffmpeg", "-y",
+            "-loop", "1", "-i", str(still),
+            "-vf", vf,
+            "-t", f"{seconds:.2f}",
+            "-pix_fmt", "yuv420p",
+            "-an",
+            str(out_mp4),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return out_mp4
 
 
 def grade(im: Image.Image, contrast: float = 1.2, bright: float = 0.86, color: float = 0.98) -> Image.Image:
@@ -295,8 +439,20 @@ def beat_op(t: float, t0: float, t1: float, fade: float = 0.42) -> float:
 def plate(im, t, t0, t1, **kb) -> Image.Image:
     g = kb.pop("grade", {})
     wash = kb.pop("wash", 1.0)
-    bg = grade(ken_burns(im, t, t0, t1, **kb), **g)
-    bg = bg.filter(ImageFilter.UnsharpMask(radius=1.2, percent=115, threshold=2))
+    buzz = kb.pop("buzz", 0.0)
+    drift = kb.pop("drift", 1.0)
+    sweep = kb.pop("sweep", 0.18)
+    video: VideoLoop | None = kb.pop("video", None)
+    if video is not None:
+        # Plate already has living motion — only add clipper buzz shake if needed
+        bg = video.at(t)
+        if buzz > 0.05:
+            bg = apply_shake(bg, min(1.0, buzz * 0.45), t)
+    else:
+        bg = live_cam(im, t, t0, t1, buzz=buzz, drift=drift, **kb)
+    bg = grade(bg, **g)
+    bg = bg.filter(ImageFilter.UnsharpMask(radius=1.15, percent=120, threshold=2))
+    bg = light_sweep(bg, t, strength=sweep)
     return cinematic_wash(bg, wash)
 
 
@@ -322,58 +478,56 @@ def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
     return out.convert("RGB")
 
 
-def frame_at(i, scalp, foam, clipper, product, logo) -> Image.Image:
+def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) -> Image.Image:
     t = i / FPS
-    # Soft dissolves BETWEEN beats — but never bleed clipper into mechanism
-    xfade = 0.40
-    cut = 0.22  # short dissolve starting AT urgency, not before
+    loops = loops or {}
+    # Snappier cuts — less soft PowerPoint dissolve
+    xfade = 0.22
+    cut = 0.14
 
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
-        z0=1.45, z1=1.85, fx0=0.46, fx1=0.58, fy0=0.32, fy1=0.22,
+        z0=1.42, z1=1.88, fx0=0.44, fx1=0.60, fy0=0.34, fy1=0.20,
         grade={"contrast": 1.38, "bright": 0.82, "color": 0.98}, wash=1.02,
+        drift=1.15, sweep=0.20, video=loops.get("scalp"),
     )
-    # Foam holds through full mechanism sentence (until S2)
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
-        z0=1.14, z1=1.38, fx0=0.44, fx1=0.56, fy0=0.46, fy1=0.34,
+        z0=1.12, z1=1.42, fx0=0.42, fx1=0.58, fy0=0.48, fy1=0.32,
         grade={"contrast": 1.28, "bright": 0.66, "color": 0.96}, wash=1.06,
+        drift=1.05, sweep=0.24, video=loops.get("foam"),
     )
-    # Clipper begins with urgency line — not during mechanism
     p3 = plate(
         clipper, t, S2, S3 + xfade,
-        z0=1.18, z1=1.52, fx0=0.52, fx1=0.42, fy0=0.38, fy1=0.26,
+        z0=1.16, z1=1.58, fx0=0.54, fx1=0.40, fy0=0.40, fy1=0.24,
         grade={"contrast": 1.36, "bright": 0.72, "color": 0.96}, wash=1.04,
+        buzz=0.85, drift=0.9, sweep=0.14, video=loops.get("clipper"),
     )
-    # Product pack for Ep.2 cliff — treatment they quit too early
     p4 = plate(
         product, t, S3 - xfade, S4 + xfade,
-        z0=1.08, z1=1.28, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.40,
+        z0=1.06, z1=1.30, fx0=0.52, fx1=0.44, fy0=0.50, fy1=0.38,
         grade={"contrast": 1.30, "bright": 0.72, "color": 1.05}, wash=1.12,
+        drift=0.85, sweep=0.28, video=loops.get("product"),
     )
-    # Male thinning scalp bookend for poll — brighter, cleaner close
     p5 = plate(
         scalp, t, S4 - xfade, DUR + 0.1,
-        z0=1.48, z1=1.68, fx0=0.44, fx1=0.56, fy0=0.30, fy1=0.34,
+        z0=1.46, z1=1.72, fx0=0.42, fx1=0.58, fy0=0.28, fy1=0.36,
         grade={"contrast": 1.36, "bright": 0.82, "color": 0.98}, wash=0.98,
+        drift=1.0, sweep=0.16, video=loops.get("scalp"),
     )
 
     if t < S1:
         u = ease_in_out((t - (S1 - xfade)) / xfade) if t > S1 - xfade else 0.0
         canvas = crossfade(p1, p2, u)
     elif t < S2:
-        # Pure wash visual through end of mechanism copy
         canvas = p2
     elif t < S3:
-        # Clipper lands with urgency; tiny dissolve after the cut point only
         u = ease_in_out((t - S2) / cut) if t < S2 + cut else 1.0
         canvas = crossfade(p2, p3, u)
         pulse = beat_op(t, S2, S3, 0.5)
         canvas = flash_red(canvas, pulse * 0.85)
+        canvas = apply_shake(canvas, 0.55 + 0.35 * pulse, t)
     elif t < S4:
-        u = ease_in_out((t - (S4 - xfade)) / xfade) if t > S4 - xfade else (
-            ease_in_out((t - S3) / xfade) if t < S3 + xfade else 0.0
-        )
         if t < S3 + xfade:
             canvas = crossfade(p3, p4, ease_in_out((t - S3) / xfade))
         elif t > S4 - xfade:
@@ -383,7 +537,7 @@ def frame_at(i, scalp, foam, clipper, product, logo) -> Image.Image:
     else:
         canvas = p5
 
-    canvas = soft_grain(canvas, i, amount=1.05)
+    canvas = soft_grain(canvas, i, amount=1.15)
     series_mark(canvas, opacity=0.92 if t > 0.12 else ease_out(t / 0.12))
 
     # —— kinetic story type ——
@@ -596,9 +750,32 @@ def render() -> Path:
     product = Image.open(ASSETS / "foam_gall.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
 
+    # Prefer real dropped-in clips (assets/live_*.mp4); else bake short live plates
+    # from stills — true video-inside-video, not a Ken Burns slideshow.
+    plates = OUT / "live_plates"
+    plates.mkdir(parents=True, exist_ok=True)
+    plate_specs = {
+        "scalp": (ASSETS / "scalp.jpg", "drift"),
+        "foam": (ASSETS / "foam_hands.jpg", "drift"),
+        "clipper": (ASSETS / "clipper_crown.jpg", "buzz"),
+        "product": (ASSETS / "foam_gall.jpg", "orbit"),
+    }
+    loops: dict[str, VideoLoop] = {}
+    print("Building live video plates…")
+    for key, (still, mode) in plate_specs.items():
+        override = ASSETS / f"live_{key}.mp4"
+        dest = plates / f"{key}.mp4"
+        if override.exists():
+            shutil.copy2(override, dest)
+            print(f"  using override {override.name}")
+        else:
+            build_live_plate(still, dest, seconds=3.5, mode=mode)
+            print(f"  baked {dest.name} ({mode})")
+        loops[key] = VideoLoop(dest)
+
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, foam, clipper, product, logo)
+        im = frame_at(i, scalp, foam, clipper, product, logo, loops=loops)
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
             print(f"  {i}/{N}")
@@ -633,11 +810,14 @@ def render() -> Path:
 
     cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
     for label, sec in (("hook", 1.2), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
-        frame_at(int(sec * FPS), scalp, foam, clipper, product, logo).save(
+        frame_at(int(sec * FPS), scalp, foam, clipper, product, logo, loops=loops).save(
             ART / f"truth_v1_hook_{label}.jpg", quality=92
         )
 
+    for vl in loops.values():
+        vl.cleanup()
     shutil.rmtree(frames, ignore_errors=True)
+    shutil.rmtree(plates, ignore_errors=True)
     print("Wrote", mp4)
     print("Wrote", cover_path)
     return mp4
