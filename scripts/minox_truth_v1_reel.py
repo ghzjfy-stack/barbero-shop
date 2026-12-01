@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""MinoxShop — האמת על מינוקס | פרק 1 (story teaser cut).
+"""MinoxShop — האמת על מינוקס | פרק 1 (wow / kinetic cut).
 
-~15s · 1080×1920 · Hebrew RTL · continuous narrative feel.
-Open typography over dark-graded BGs · soft tension ambient · no product bottles.
+~15s · 1080×1920 · Hebrew RTL · cinematic story teaser.
+Big type hierarchy, soft dissolves, punch motion — not a slide deck.
 """
 
 from __future__ import annotations
@@ -24,29 +24,33 @@ ASSETS = ROOT / "reels" / "minox-truth-v1" / "assets"
 OUT = ROOT / "reels" / "minox-truth-v1" / "out"
 ART = Path("/opt/cursor/artifacts")
 
+# Arimo covers Hebrew + Latin digits/punctuation (Noto Hebrew lacks 0-9/%/|)
 FONT_B = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
-FONT_R = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
+FONT_SERIF = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
+FONT_FALLBACK = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
 
-GOLD = (255, 214, 90)
-WHITE = (250, 248, 242)
-MUTED = (210, 212, 220)
-AMBER = (255, 170, 70)
-RED_WARN = (255, 95, 95)
+WHITE = (252, 250, 245)
+OFF = (230, 228, 220)
+AMBER = (255, 168, 64)
+RED = (255, 88, 88)
+GOLD = (255, 210, 88)
 
-# Story beats (~15s)
-S1 = 3.2   # hook & fear
-S2 = 6.7   # mechanism
-S3 = 10.2  # urgency / FOMO
-S4 = 13.0  # cliffhanger ep.2
-# → DUR engagement
+S1 = 3.2
+S2 = 6.7
+S3 = 10.2
+S4 = 13.0
 
-# LRM/RLM keep "80%" from bidi-flipping next to Hebrew
 PCT80 = "\u200e80%\u200f"
-CLIFF_L1 = f"בפרק 2: הטעות שגורמת ל{PCT80} להפסיק"
+CLIFF = f"בפרק 2: הטעות שגורמת ל{PCT80} להפסיק"
 
 
-def font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
-    return ImageFont.truetype(FONT_B if bold else FONT_R, size)
+def _font_path(serif: bool = False) -> str:
+    p = FONT_SERIF if serif else FONT_B
+    return p if Path(p).exists() else FONT_FALLBACK
+
+
+def font(size: int, *, serif: bool = False) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(_font_path(serif), size)
 
 
 def ease_out(t: float) -> float:
@@ -57,6 +61,16 @@ def ease_out(t: float) -> float:
 def ease_in_out(t: float) -> float:
     t = max(0.0, min(1.0, t))
     return 3 * t * t - 2 * t * t * t
+
+
+def pop(t: float) -> float:
+    """Overshoot scale for kinetic type."""
+    t = max(0.0, min(1.0, t))
+    if t < 0.55:
+        u = t / 0.55
+        return 0.82 + 0.26 * ease_out(u)
+    u = (t - 0.55) / 0.45
+    return 1.08 - 0.08 * ease_out(u)
 
 
 def measure(text: str, fnt: ImageFont.ImageFont) -> tuple[int, int]:
@@ -90,137 +104,180 @@ def ken_burns(
 ) -> Image.Image:
     span = max(0.001, t1 - t0)
     u = ease_in_out(max(0.0, min(1.0, (t - t0) / span)))
-    z = z0 + (z1 - z0) * u
-    fx = fx0 + (fx1 - fx0) * u
-    fy = fy0 + (fy1 - fy0) * u
-    return cover_window(im, zoom=z, focus_x=fx, focus_y=fy)
+    return cover_window(
+        im,
+        zoom=z0 + (z1 - z0) * u,
+        focus_x=fx0 + (fx1 - fx0) * u,
+        focus_y=fy0 + (fy1 - fy0) * u,
+    )
 
 
-def grade(im: Image.Image, contrast: float = 1.14, bright: float = 0.9, color: float = 1.05) -> Image.Image:
+def grade(im: Image.Image, contrast: float = 1.2, bright: float = 0.86, color: float = 0.98) -> Image.Image:
     im = ImageEnhance.Contrast(im).enhance(contrast)
     im = ImageEnhance.Color(im).enhance(color)
     return ImageEnhance.Brightness(im).enhance(bright)
 
 
-def dark_wash(bg: Image.Image, top_a: int = 60, bot_a: int = 200) -> Image.Image:
+def cinematic_wash(bg: Image.Image, strength: float = 1.0) -> Image.Image:
+    """Heavy film wash: top/bottom crush + center readable pocket."""
+    base = bg.convert("RGBA")
     wash = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    wd = ImageDraw.Draw(wash)
-    split = int(H * 0.36)
+    d = ImageDraw.Draw(wash)
     for y in range(H):
-        if y < split:
-            a = int(top_a * (y / max(1, split)) ** 0.85)
-        else:
-            u = (y - split) / max(1, H - split)
-            a = int(top_a + (bot_a - top_a) * (u ** 0.78))
-        wd.line((0, y, W, y), fill=(0, 0, 0, a))
-    return Image.alpha_composite(bg.convert("RGBA"), wash).convert("RGB")
+        # letterbox crush
+        edge = min(y / (H * 0.18), (H - 1 - y) / (H * 0.22), 1.0)
+        a = int((210 - 145 * edge) * strength)
+        # mid pocket slightly lighter for type
+        mid = abs(y / H - 0.48)
+        a = int(a + 35 * max(0.0, mid - 0.12) ** 1.2 * strength)
+        d.line((0, y, W, y), fill=(0, 0, 0, min(230, a)))
+    # soft side vignette
+    side = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(side)
+    for x in range(W):
+        e = min(x / (W * 0.14), (W - 1 - x) / (W * 0.14), 1.0)
+        a = int(70 * (1 - e) * strength)
+        if a:
+            sd.line((x, 0, x, H), fill=(0, 0, 0, a))
+    out = Image.alpha_composite(base, wash)
+    out = Image.alpha_composite(out, side)
+    return out.convert("RGB")
 
 
-def overlay_text(
-    canvas: Image.Image,
-    y: int,
-    lines: list[str],
-    *,
-    size: int = 46,
-    fill=WHITE,
-    opacity: float = 1.0,
-    line_gap: int = 14,
-    shadow: int = 4,
-    highlight_line: int | None = None,
-    highlight_fill=AMBER,
-) -> None:
-    if opacity <= 0.02:
-        return
-    fnt = font(size, True)
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    line_h = measure("מג", fnt)[1] + line_gap
-    for i, ln in enumerate(lines):
-        tw, _ = measure(ln, fnt)
-        x = (W - tw) // 2
-        yy = y + i * line_h
-        col = highlight_fill if highlight_line == i else fill
-        for dx, dy, a in (
-            (0, shadow + 1, int(170 * opacity)),
-            (0, shadow, int(210 * opacity)),
-            (1, shadow + 2, int(95 * opacity)),
-            (-1, shadow + 1, int(75 * opacity)),
-        ):
-            d.text((x + dx, yy + dy), ln, font=fnt, fill=(0, 0, 0, a))
-        d.text((x, yy), ln, font=fnt, fill=(*col, int(255 * opacity)))
-    canvas.paste(layer, (0, 0), layer)
-
-
-def series_badge(canvas: Image.Image, opacity: float = 1.0) -> None:
-    if opacity < 0.05:
-        return
-    fnt = font(26, True)
-    text = "האמת על מינוקס | פרק 1"
-    tw, th = measure(text, fnt)
-    pad_x, pad_y = 20, 11
-    bw, bh = tw + pad_x * 2, th + pad_y * 2
-    badge = Image.new("RGBA", (bw, bh), (0, 0, 0, 0))
-    d = ImageDraw.Draw(badge)
-    d.rounded_rectangle((0, 0, bw - 1, bh - 1), radius=16, fill=(255, 214, 90, int(225 * opacity)))
-    d.text((pad_x, pad_y - 2), text, font=fnt, fill=(18, 16, 12, int(255 * opacity)))
-    canvas.paste(badge, ((W - bw) // 2, 92), badge)
-
-
-def logo_mark(canvas: Image.Image, logo: Image.Image, opacity: float = 0.44) -> Image.Image:
-    if opacity <= 0.02:
-        return canvas
-    base = canvas.convert("RGBA")
-    mark = logo.copy()
-    mark.thumbnail((88, 88), Image.Resampling.LANCZOS)
-    if mark.mode != "RGBA":
-        mark = mark.convert("RGBA")
-    a = mark.split()[-1].point(lambda p: int(p * opacity))
-    mark.putalpha(a)
-    base.paste(mark, (W - 120, H - 158), mark)
-    return base.convert("RGB")
-
-
-def soft_grain(canvas: Image.Image, i: int, amount: float = 0.65) -> Image.Image:
-    rng = np.random.default_rng(i * 11 + 5)
+def soft_grain(canvas: Image.Image, i: int, amount: float = 1.1) -> Image.Image:
+    rng = np.random.default_rng(i * 17 + 3)
     arr = np.array(canvas).astype(np.float32)
     noise = rng.standard_normal(arr.shape[:2]) * amount
     arr[..., :3] = np.clip(arr[..., :3] + noise[..., None], 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGB")
 
 
-def beat_opacity(t: float, t0: float, t1: float, fade: float = 0.35) -> float:
-    """Soft in/out so beats feel continuous, not hard-cut slides."""
+def draw_lines(
+    canvas: Image.Image,
+    y: int,
+    lines: list[str],
+    *,
+    size: int,
+    fill,
+    opacity: float,
+    scale: float = 1.0,
+    line_gap: int = 10,
+    align: str = "center",  # center | leftish | rightish
+    serif: bool = False,
+    tracking_boost: bool = False,
+) -> None:
+    if opacity <= 0.02:
+        return
+    fnt = font(max(18, int(size * scale)), serif=serif)
+    sizes = [measure(ln, fnt) for ln in lines]
+    line_h = (sizes[0][1] if sizes else size) + line_gap
+    block_h = line_h * len(lines)
+    block_w = max((w for w, _ in sizes), default=0) + 8
+
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for i, ln in enumerate(lines):
+        tw, th = sizes[i]
+        if align == "leftish":
+            x = int(W * 0.10)
+        elif align == "rightish":
+            x = int(W * 0.90 - tw)
+        else:
+            x = (W - tw) // 2
+        yy = y + i * line_h
+        # deep multi-pass shadow (readable without boxes)
+        for dx, dy, a in (
+            (0, 6, int(150 * opacity)),
+            (0, 4, int(190 * opacity)),
+            (2, 7, int(80 * opacity)),
+            (-2, 5, int(70 * opacity)),
+        ):
+            d.text((x + dx, yy + dy), ln, font=fnt, fill=(0, 0, 0, a))
+        d.text((x, yy), ln, font=fnt, fill=(*fill, int(255 * opacity)))
+        if tracking_boost and i == 0:
+            # thin underline accent under first punch line
+            uy = yy + th + 10
+            pad = 18
+            d.rounded_rectangle(
+                (x + tw // 2 - 28, uy, x + tw // 2 + 28, uy + 4),
+                radius=2,
+                fill=(*AMBER, int(200 * opacity)),
+            )
+
+    # optional kinetic scale around block center
+    if abs(scale - 1.0) > 0.02:
+        cx, cy = W // 2, y + block_h // 2
+        # crop around text block and scale
+        pad = 40
+        box = (
+            max(0, (W - block_w) // 2 - pad),
+            max(0, y - pad),
+            min(W, (W + block_w) // 2 + pad),
+            min(H, y + block_h + pad),
+        )
+        # simpler: scale whole layer from center
+        sw, sh = int(W * scale), int(H * scale)
+        scaled = layer.resize((sw, sh), Image.Resampling.BILINEAR)
+        ox = (W - sw) // 2
+        oy = int((H - sh) // 2 - (scale - 1.0) * (cy - H / 2) * 0.15)
+        base = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        base.paste(scaled, (ox, oy), scaled)
+        layer = base
+
+    canvas.paste(layer, (0, 0), layer)
+
+
+def series_mark(canvas: Image.Image, opacity: float = 1.0) -> None:
+    """Thin editorial eyebrow — not a yellow template pill."""
+    if opacity < 0.05:
+        return
+    fnt = font(22)
+    text = "האמת על מינוקס  |  פרק 1"
+    tw, th = measure(text, fnt)
+    x = (W - tw) // 2
+    y = 96
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    # soft dark plate behind tiny eyebrow only
+    d.rounded_rectangle(
+        (x - 18, y - 10, x + tw + 18, y + th + 10),
+        radius=14,
+        fill=(0, 0, 0, int(110 * opacity)),
+    )
+    d.text((x, y), text, font=fnt, fill=(*OFF, int(230 * opacity)))
+    # gold hairline under
+    d.rectangle(
+        (x + tw // 2 - 22, y + th + 8, x + tw // 2 + 22, y + th + 10),
+        fill=(*GOLD, int(200 * opacity)),
+    )
+    canvas.paste(layer, (0, 0), layer)
+
+
+def logo_mark(canvas: Image.Image, logo: Image.Image, opacity: float = 0.38) -> Image.Image:
+    if opacity <= 0.02:
+        return canvas
+    base = canvas.convert("RGBA")
+    mark = logo.copy()
+    mark.thumbnail((78, 78), Image.Resampling.LANCZOS)
+    if mark.mode != "RGBA":
+        mark = mark.convert("RGBA")
+    a = mark.split()[-1].point(lambda p: int(p * opacity))
+    mark.putalpha(a)
+    base.paste(mark, (W - 112, H - 148), mark)
+    return base.convert("RGB")
+
+
+def beat_op(t: float, t0: float, t1: float, fade: float = 0.42) -> float:
     if t < t0 or t >= t1:
         return 0.0
-    inn = ease_out(min(1.0, (t - t0) / fade))
-    out = ease_out(min(1.0, (t1 - t) / (fade * 0.85)))
-    return min(inn, out)
+    return min(ease_out(min(1.0, (t - t0) / fade)), ease_out(min(1.0, (t1 - t) / (fade * 0.9))))
 
 
-def plate(
-    im: Image.Image,
-    t: float,
-    t0: float,
-    t1: float,
-    *,
-    z0: float,
-    z1: float,
-    fx0: float,
-    fx1: float,
-    fy0: float,
-    fy1: float,
-    contrast: float,
-    bright: float,
-    color: float = 1.0,
-    wash: tuple[int, int] = (60, 210),
-) -> Image.Image:
-    bg = grade(
-        ken_burns(im, t, t0, t1, z0=z0, z1=z1, fx0=fx0, fx1=fx1, fy0=fy0, fy1=fy1),
-        contrast=contrast,
-        bright=bright,
-        color=color,
-    )
-    return dark_wash(bg, wash[0], wash[1])
+def plate(im, t, t0, t1, **kb) -> Image.Image:
+    g = kb.pop("grade", {})
+    wash = kb.pop("wash", 1.0)
+    bg = grade(ken_burns(im, t, t0, t1, **kb), **g)
+    return cinematic_wash(bg, wash)
 
 
 def crossfade(a: Image.Image, b: Image.Image, u: float) -> Image.Image:
@@ -232,42 +289,47 @@ def crossfade(a: Image.Image, b: Image.Image, u: float) -> Image.Image:
     return Image.blend(a, b, u)
 
 
-def frame_at(
-    i: int,
-    scalp: Image.Image,
-    foam: Image.Image,
-    clipper: Image.Image,
-    temple: Image.Image,
-    hands: Image.Image,
-    logo: Image.Image,
-) -> Image.Image:
+def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
+    if amount <= 0.02:
+        return canvas
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    d.rectangle((0, 0, W, H), outline=(255, 70, 50, int(55 * amount)), width=16)
+    ov = ov.filter(ImageFilter.GaussianBlur(14))
+    edge = Image.new("RGBA", (W, H), (40, 0, 0, int(28 * amount)))
+    out = Image.alpha_composite(canvas.convert("RGBA"), edge)
+    out = Image.alpha_composite(out, ov)
+    return out.convert("RGB")
+
+
+def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
     t = i / FPS
-    xfade = 0.45  # soft visual dissolve between story beats
+    xfade = 0.55
 
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
-        z0=1.36, z1=1.68, fx0=0.48, fx1=0.55, fy0=0.30, fy1=0.24,
-        contrast=1.26, bright=0.84, wash=(50, 210),
+        z0=1.45, z1=1.85, fx0=0.46, fx1=0.58, fy0=0.32, fy1=0.22,
+        grade={"contrast": 1.34, "bright": 0.80, "color": 0.95}, wash=1.05,
     )
     p2 = plate(
         foam, t, S1 - xfade, S2 + xfade,
-        z0=1.10, z1=1.32, fx0=0.46, fx1=0.54, fy0=0.44, fy1=0.36,
-        contrast=1.18, bright=0.66, color=0.94, wash=(88, 226),
+        z0=1.14, z1=1.40, fx0=0.44, fx1=0.56, fy0=0.46, fy1=0.34,
+        grade={"contrast": 1.22, "bright": 0.62, "color": 0.92}, wash=1.1,
     )
     p3 = plate(
         clipper, t, S2 - xfade, S3 + xfade,
-        z0=1.12, z1=1.40, fx0=0.50, fx1=0.45, fy0=0.36, fy1=0.28,
-        contrast=1.24, bright=0.74, color=0.96, wash=(74, 218),
+        z0=1.18, z1=1.52, fx0=0.52, fx1=0.42, fy0=0.38, fy1=0.26,
+        grade={"contrast": 1.30, "bright": 0.70, "color": 0.94}, wash=1.08,
     )
     p4 = plate(
         temple, t, S3 - xfade, S4 + xfade,
-        z0=1.08, z1=1.26, fx0=0.52, fx1=0.44, fy0=0.42, fy1=0.34,
-        contrast=1.16, bright=0.64, color=0.95, wash=(82, 224),
+        z0=1.12, z1=1.34, fx0=0.54, fx1=0.42, fy0=0.44, fy1=0.32,
+        grade={"contrast": 1.20, "bright": 0.60, "color": 0.96}, wash=1.12,
     )
     p5 = plate(
         hands, t, S4 - xfade, DUR + 0.1,
-        z0=1.08, z1=1.28, fx0=0.48, fx1=0.54, fy0=0.36, fy1=0.28,
-        contrast=1.14, bright=0.60, color=0.90, wash=(92, 230),
+        z0=1.12, z1=1.36, fx0=0.46, fx1=0.56, fy0=0.34, fy1=0.26,
+        grade={"contrast": 1.18, "bright": 0.56, "color": 0.88}, wash=1.15,
     )
 
     if t < S1:
@@ -279,224 +341,164 @@ def frame_at(
     elif t < S3:
         u = ease_in_out((t - (S3 - xfade)) / xfade) if t > S3 - xfade else 0.0
         canvas = crossfade(p3, p4, u)
-        # subtle amber edge during urgency
-        if t < S3 - 0.1:
-            glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-            gd = ImageDraw.Draw(glow)
-            a = int(36 * beat_opacity(t, S2, S3, 0.5))
-            gd.rectangle((0, 0, W, H), outline=(255, 105, 55, a), width=12)
-            glow = glow.filter(ImageFilter.GaussianBlur(12))
-            canvas = Image.alpha_composite(canvas.convert("RGBA"), glow).convert("RGB")
+        pulse = beat_op(t, S2, S3, 0.5)
+        canvas = flash_red(canvas, pulse * 0.85)
     elif t < S4:
         u = ease_in_out((t - (S4 - xfade)) / xfade) if t > S4 - xfade else 0.0
         canvas = crossfade(p4, p5, u)
     else:
         canvas = p5
 
-    canvas = soft_grain(canvas, i, amount=0.6)
-    series_badge(canvas, opacity=1.0 if t > 0.1 else ease_out(t / 0.1))
+    canvas = soft_grain(canvas, i, amount=1.05)
+    series_mark(canvas, opacity=0.92 if t > 0.12 else ease_out(t / 0.12))
 
-    # Narrative text — staggered second line for story cadence
+    # —— kinetic story type ——
     if t < S1:
-        op = beat_opacity(t, 0.0, S1, 0.4)
-        op2 = beat_opacity(t, 0.55, S1, 0.35) * op
-        overlay_text(
-            canvas,
-            int(H * 0.42),
-            ["אם המפרצים או הדילול", "התחילו —"],
-            size=44,
-            fill=WHITE,
-            opacity=op,
-            line_gap=16,
-            shadow=5,
+        o1 = beat_op(t, 0.05, S1, 0.35)
+        o2 = beat_op(t, 0.85, S1, 0.35)
+        sc = pop(min(1.0, t / 0.45))
+        draw_lines(
+            canvas, int(H * 0.38),
+            ["אם המפרצים", "או הדילול התחילו -"],
+            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
         )
-        overlay_text(
-            canvas,
-            int(H * 0.60),
-            ["מינוקסידיל לא מחזיר", "שיער שמת."],
-            size=44,
-            fill=AMBER,
-            opacity=op2,
-            line_gap=16,
-            shadow=5,
-            highlight_line=0,
-            highlight_fill=RED_WARN,
+        draw_lines(
+            canvas, int(H * 0.58),
+            ["מינוקסידיל", "לא מחזיר שיער שמת."],
+            size=50, fill=AMBER, opacity=o2, scale=1.0, line_gap=12,
+            tracking_boost=True,
         )
+        # force red punch on first warn word via second pass look — amber body is enough
     elif t < S2:
-        op = beat_opacity(t, S1, S2, 0.4)
-        op2 = beat_opacity(t, S1 + 0.55, S2, 0.35) * max(op, 0.4)
-        overlay_text(
-            canvas,
-            int(H * 0.40),
-            ["הוא מעיר רק זקיקים", "שעוד חיים"],
-            size=46,
-            fill=GOLD,
-            opacity=op,
-            line_gap=16,
-            shadow=5,
+        o1 = beat_op(t, S1, S2, 0.38)
+        o2 = beat_op(t, S1 + 0.7, S2, 0.35)
+        sc = pop(min(1.0, (t - S1) / 0.4))
+        draw_lines(
+            canvas, int(H * 0.36),
+            ["הוא מעיר רק", "זקיקים שעוד חיים"],
+            size=54, fill=WHITE, opacity=o1, scale=sc, line_gap=14, align="center",
         )
-        overlay_text(
-            canvas,
-            int(H * 0.58),
-            ["ומשפר זרימת דם לקרקפת."],
-            size=42,
-            fill=WHITE,
-            opacity=op2,
-            line_gap=14,
-            shadow=5,
+        draw_lines(
+            canvas, int(H * 0.58),
+            ["ומשפר זרימת דם", "לקרקפת."],
+            size=44, fill=OFF, opacity=o2, line_gap=12, align="center",
         )
     elif t < S3:
-        op = beat_opacity(t, S2, S3, 0.4)
-        op2 = beat_opacity(t, S2 + 0.55, S3, 0.35) * max(op, 0.4)
-        overlay_text(
-            canvas,
-            int(H * 0.38),
-            ["ברגע שהזקיק מת סופית —", "אין דרך חזרה."],
-            size=42,
-            fill=WHITE,
-            opacity=op,
-            line_gap=16,
-            shadow=5,
-            highlight_line=0,
-            highlight_fill=RED_WARN,
+        o1 = beat_op(t, S2, S3, 0.36)
+        o2 = beat_op(t, S2 + 0.7, S3, 0.34)
+        sc = pop(min(1.0, (t - S2) / 0.38))
+        draw_lines(
+            canvas, int(H * 0.34),
+            ["ברגע שהזקיק מת סופית -"],
+            size=42, fill=RED, opacity=o1, scale=sc, line_gap=10, align="center",
         )
-        overlay_text(
-            canvas,
-            int(H * 0.58),
+        draw_lines(
+            canvas, int(H * 0.44),
+            ["אין דרך חזרה."],
+            size=58, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+        )
+        draw_lines(
+            canvas, int(H * 0.60),
             ["כל חודש של דחייה", "סוגר עוד דלת."],
-            size=44,
-            fill=AMBER,
-            opacity=op2,
-            line_gap=16,
-            shadow=5,
-            highlight_line=1,
-            highlight_fill=AMBER,
+            size=44, fill=AMBER, opacity=o2, line_gap=12, align="center",
         )
     elif t < S4:
-        op = beat_opacity(t, S3, S4, 0.38)
-        op2 = beat_opacity(t, S3 + 0.5, S4, 0.35) * max(op, 0.4)
-        overlay_text(
-            canvas,
-            int(H * 0.40),
-            [CLIFF_L1],
-            size=38,
-            fill=GOLD,
-            opacity=op,
-            line_gap=14,
-            shadow=5,
+        o1 = beat_op(t, S3, S4, 0.36)
+        o2 = beat_op(t, S3 + 0.55, S4, 0.34)
+        sc = pop(min(1.0, (t - S3) / 0.4))
+        draw_lines(
+            canvas, int(H * 0.36),
+            [CLIFF],
+            size=36, fill=GOLD, opacity=o1, scale=sc, line_gap=10, serif=True, align="center",
         )
-        # wrap if needed — second thought line
-        overlay_text(
-            canvas,
-            int(H * 0.52),
+        draw_lines(
+            canvas, int(H * 0.50),
             ["דווקא רגע לפני", "שהתוצאות מתחילות."],
-            size=42,
-            fill=WHITE,
-            opacity=op2,
-            line_gap=16,
-            shadow=5,
+            size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
-        op = beat_opacity(t, S4, DUR, 0.35)
-        op2 = beat_opacity(t, S4 + 0.45, DUR, 0.3) * max(op, 0.4)
-        overlay_text(
-            canvas,
-            int(H * 0.40),
+        o1 = beat_op(t, S4, DUR, 0.32)
+        o2 = beat_op(t, S4 + 0.4, DUR, 0.3)
+        sc = pop(min(1.0, (t - S4) / 0.35))
+        draw_lines(
+            canvas, int(H * 0.38),
             ["איפה זה תופס אותך?"],
-            size=44,
-            fill=GOLD,
-            opacity=op,
-            line_gap=14,
-            shadow=5,
+            size=48, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
-        overlay_text(
-            canvas,
-            int(H * 0.50),
-            ["1 מפרצים | 2 זקן | 3 נשירה"],
-            size=38,
-            fill=WHITE,
-            opacity=op,
-            line_gap=14,
-            shadow=5,
+        draw_lines(
+            canvas, int(H * 0.50),
+            ["1 מפרצים  |  2 זקן  |  3 נשירה"],
+            size=36, fill=OFF, opacity=o1, line_gap=10, align="center",
         )
-        overlay_text(
-            canvas,
-            int(H * 0.66),
+        draw_lines(
+            canvas, int(H * 0.66),
             ["לייק ושמירה לפרק הבא."],
-            size=40,
-            fill=AMBER,
-            opacity=op2,
-            line_gap=12,
-            shadow=5,
+            size=40, fill=AMBER, opacity=o2, line_gap=10, align="center", tracking_boost=True,
         )
 
-    if t >= S2 - 0.2:
-        canvas = logo_mark(canvas, logo, opacity=min(0.44, max(0.0, (t - (S2 - 0.2)) / 1.0) * 0.44))
+    if t >= S3:
+        canvas = logo_mark(canvas, logo, opacity=min(0.36, (t - S3) / 0.8 * 0.36))
 
     return canvas
 
 
 def make_audio(path: Path) -> None:
-    """Smooth dark ambient/tension bed — soft transitions, no metronome ticks."""
+    """Cinematic low tension bed — swells, no metronome."""
     sr = 44100
     n = int(DUR * sr)
-    rng = np.random.default_rng(103)
+    rng = np.random.default_rng(211)
     t = np.arange(n) / sr
 
-    # Multi-voice pad that drifts slowly (story underscore)
     pad = (
-        0.009 * np.sin(2 * np.pi * (44 + 0.45 * np.sin(2 * np.pi * 0.04 * t)) * t)
-        + 0.0065 * np.sin(2 * np.pi * (66 + 0.35 * np.sin(2 * np.pi * 0.06 * t + 0.8)) * t + 0.4)
-        + 0.0045 * np.sin(2 * np.pi * 88 * t + 1.1)
-        + 0.003 * np.sin(2 * np.pi * 132 * t + 0.6)
-        + 0.0022 * np.sin(2 * np.pi * 176 * t + 1.7)
-        + 0.0014 * np.sin(2 * np.pi * 264 * t + 0.3)
+        0.011 * np.sin(2 * np.pi * (40 + 0.5 * np.sin(2 * np.pi * 0.035 * t)) * t)
+        + 0.008 * np.sin(2 * np.pi * (58 + 0.4 * np.sin(2 * np.pi * 0.05 * t + 1.0)) * t + 0.5)
+        + 0.0055 * np.sin(2 * np.pi * 82 * t + 1.3)
+        + 0.004 * np.sin(2 * np.pi * 116 * t + 0.7)
+        + 0.0028 * np.sin(2 * np.pi * 164 * t + 1.9)
+        + 0.0016 * np.sin(2 * np.pi * 246 * t + 0.2)
     )
-    # very quiet air
-    air = np.convolve(rng.standard_normal(n), np.ones(2200) / 2200, mode="same") * 0.0025
-    # cinematic swell arcs across story — not a pulse
+    # distant fifth/harmony for “music” feel
+    harm = 0.003 * np.sin(2 * np.pi * 98 * t + 0.4) * (0.5 + 0.5 * np.sin(2 * np.pi * 0.07 * t))
+    air = np.convolve(rng.standard_normal(n), np.ones(2400) / 2400, mode="same") * 0.0022
     swell = (
-        0.62
-        + 0.22 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.045 * t - 0.5))
-        + 0.16 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.09 * t + 1.2))
+        0.58
+        + 0.26 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.04 * t - 0.4))
+        + 0.16 * (0.5 + 0.5 * np.sin(2 * np.pi * 0.085 * t + 1.1))
     )
-    bed = (pad + air) * swell
+    bed = (pad + harm + air) * swell
 
-    def soft_swell(at: float, amp: float = 0.028, length_s: float = 0.55) -> None:
-        """Gentle transition lift — no click/tick."""
+    def rise(at: float, amp: float = 0.03, length_s: float = 0.75) -> None:
         i0 = int(at * sr)
         length = min(int(length_s * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        env = np.sin(np.pi * tt / length_s) ** 1.4
-        tone = np.sin(2 * np.pi * 180 * tt) * 0.55 + np.sin(2 * np.pi * 270 * tt) * 0.25
+        env = np.sin(np.pi * tt / length_s) ** 1.5
+        tone = np.sin(2 * np.pi * (160 + 40 * tt / length_s) * tt)
         bed[i0 : i0 + length] += amp * tone * env
 
-    def warn_lift(at: float) -> None:
+    def impact(at: float) -> None:
         i0 = int(at * sr)
-        length = min(int(0.7 * sr), n - i0)
+        length = min(int(0.55 * sr), n - i0)
         if length <= 0:
             return
         tt = np.arange(length) / sr
-        env = np.sin(np.pi * np.clip(tt / 0.7, 0, 1)) ** 1.2
-        tone = np.sin(2 * np.pi * 195 * tt) * np.exp(-2.2 * tt)
-        glass = np.sin(2 * np.pi * 980 * tt) * np.exp(-18 * tt) * 0.25
-        bed[i0 : i0 + length] += 0.045 * (tone + glass) * (0.35 + 0.65 * env)
+        sub = np.sin(2 * np.pi * 46 * tt) * np.exp(-3.5 * tt)
+        airy = np.sin(2 * np.pi * 720 * tt) * np.exp(-14 * tt) * 0.22
+        bed[i0 : i0 + length] += 0.055 * (sub + airy)
 
-    soft_swell(0.15, 0.022, 0.7)
-    soft_swell(S1, 0.024, 0.6)
-    soft_swell(S2, 0.022, 0.55)
-    warn_lift(S2 + 0.15)
-    soft_swell(S3, 0.023, 0.6)
-    soft_swell(S4, 0.022, 0.55)
+    rise(0.2, 0.025, 0.9)
+    rise(S1, 0.028, 0.7)
+    rise(S2, 0.026, 0.65)
+    impact(S2 + 0.12)
+    rise(S3, 0.027, 0.7)
+    rise(S4, 0.025, 0.65)
 
     peak = np.max(np.abs(bed)) + 1e-9
-    bed = bed / peak * 0.42
-    fade_in = int(0.2 * sr)
-    fade_out = int(0.55 * sr)
-    bed[:fade_in] *= np.linspace(0, 1, fade_in)
-    bed[-fade_out:] *= np.linspace(1, 0, fade_out)
+    bed = bed / peak * 0.46
+    fi, fo = int(0.22 * sr), int(0.6 * sr)
+    bed[:fi] *= np.linspace(0, 1, fi)
+    bed[-fo:] *= np.linspace(1, 0, fo)
 
     with wave.open(str(path), "w") as w:
         w.setnchannels(1)
@@ -507,31 +509,22 @@ def make_audio(path: Path) -> None:
 
 def make_cover_still(scalp: Image.Image) -> Image.Image:
     bg = grade(
-        cover_window(scalp, zoom=1.55, focus_x=0.52, focus_y=0.28),
-        contrast=1.26,
-        bright=0.84,
+        cover_window(scalp, zoom=1.62, focus_x=0.52, focus_y=0.28),
+        contrast=1.32,
+        bright=0.80,
+        color=0.95,
     )
-    canvas = dark_wash(bg, 50, 210)
-    series_badge(canvas)
-    overlay_text(
-        canvas,
-        int(H * 0.42),
-        ["אם המפרצים או הדילול", "התחילו —"],
-        size=44,
-        fill=WHITE,
-        line_gap=16,
-        shadow=5,
+    canvas = cinematic_wash(bg, 1.05)
+    series_mark(canvas)
+    draw_lines(
+        canvas, int(H * 0.38),
+        ["אם המפרצים", "או הדילול התחילו -"],
+        size=52, fill=WHITE, opacity=1.0, line_gap=12,
     )
-    overlay_text(
-        canvas,
-        int(H * 0.60),
-        ["מינוקסידיל לא מחזיר", "שיער שמת."],
-        size=44,
-        fill=AMBER,
-        line_gap=16,
-        shadow=5,
-        highlight_line=0,
-        highlight_fill=RED_WARN,
+    draw_lines(
+        canvas, int(H * 0.58),
+        ["מינוקסידיל", "לא מחזיר שיער שמת."],
+        size=50, fill=AMBER, opacity=1.0, line_gap=12, tracking_boost=True,
     )
     return canvas
 
@@ -562,25 +555,13 @@ def render() -> Path:
 
     mp4 = OUT / "MinoxShop_truth_v1_18s.mp4"
     cmd = [
-        "ffmpeg",
-        "-y",
-        "-framerate",
-        str(FPS),
-        "-i",
-        str(frames / f"f_%05d.png"),
-        "-i",
-        str(audio),
-        "-c:v",
-        "libx264",
-        "-pix_fmt",
-        "yuv420p",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "160k",
-        "-shortest",
-        "-movflags",
-        "+faststart",
+        "ffmpeg", "-y",
+        "-framerate", str(FPS),
+        "-i", str(frames / f"f_%05d.png"),
+        "-i", str(audio),
+        "-c:v", "libx264", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "160k",
+        "-shortest", "-movflags", "+faststart",
         str(mp4),
     ]
     subprocess.check_call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -591,25 +572,16 @@ def render() -> Path:
 
     ART.mkdir(parents=True, exist_ok=True)
     ship = ROOT / "reels" / "minox-truth-v1"
-    for src, name in (
-        (mp4, "MinoxShop_truth_v1_18s.mp4"),
-        (cover_path, "MinoxShop_truth_v1_COVER.jpg"),
-    ):
+    for src, name in ((mp4, "MinoxShop_truth_v1_18s.mp4"), (cover_path, "MinoxShop_truth_v1_COVER.jpg")):
         shutil.copy2(src, ship / name)
         shutil.copy2(src, ART / f"DOWNLOAD_{name}")
     shutil.copy2(mp4, ship / "video_1.mp4")
     shutil.copy2(mp4, ART / "DOWNLOAD_video_1.mp4")
 
-    cover.save(ART / "truth_v1_story_cover.jpg", quality=95)
-    for label, sec in (
-        ("hook", 1.4),
-        ("mech", 4.8),
-        ("fomo", 8.2),
-        ("cliff", 11.4),
-        ("engage", 14.0),
-    ):
+    cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
+    for label, sec in (("hook", 1.3), ("mech", 4.8), ("fomo", 8.2), ("cliff", 11.4), ("engage", 14.0)):
         frame_at(int(sec * FPS), scalp, foam, clipper, temple, hands, logo).save(
-            ART / f"truth_v1_story_{label}.jpg", quality=92
+            ART / f"truth_v1_wow_{label}.jpg", quality=92
         )
 
     shutil.rmtree(frames, ignore_errors=True)
