@@ -374,21 +374,21 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
 
     # —— kinetic story type ——
     if t < S1:
-        o1 = beat_op(t, 0.05, S1, 0.35)
-        o2 = beat_op(t, 0.85, S1, 0.35)
-        sc = pop(min(1.0, t / 0.45))
+        # Pattern-interrupt hook: line1 @0.0s, highlighted line2 @~0.6s
+        o1 = beat_op(t, 0.0, S1, 0.22)
+        o2 = beat_op(t, 0.6, S1, 0.28)
+        sc = pop(min(1.0, t / 0.35))
         draw_lines(
-            canvas, int(H * 0.38),
-            ["אם המפרצים", "או הדילול התחילו -"],
-            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
+            canvas, int(H * 0.40),
+            ["רוב האנשים קונים", "מינוקסידיל"],
+            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.58),
-            ["מינוקסידיל", "לא מחזיר שיער שמת."],
-            size=50, fill=AMBER, opacity=o2, scale=1.0, line_gap=12,
+            canvas, int(H * 0.60),
+            ["ומפספסים את האמת הזאת:"],
+            size=44, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
             tracking_boost=True,
         )
-        # force red punch on first warn word via second pass look — amber body is enough
     elif t < S2:
         o1 = beat_op(t, S1, S2, 0.38)
         o2 = beat_op(t, S1 + 0.7, S2, 0.35)
@@ -557,14 +557,14 @@ def make_cover_still(scalp: Image.Image) -> Image.Image:
     canvas = cinematic_wash(bg, 1.05)
     series_mark(canvas)
     draw_lines(
-        canvas, int(H * 0.38),
-        ["אם המפרצים", "או הדילול התחילו -"],
-        size=52, fill=WHITE, opacity=1.0, line_gap=12,
+        canvas, int(H * 0.40),
+        ["רוב האנשים קונים", "מינוקסידיל"],
+        size=50, fill=WHITE, opacity=1.0, line_gap=12,
     )
     draw_lines(
-        canvas, int(H * 0.58),
-        ["מינוקסידיל", "לא מחזיר שיער שמת."],
-        size=50, fill=AMBER, opacity=1.0, line_gap=12, tracking_boost=True,
+        canvas, int(H * 0.60),
+        ["ומפספסים את האמת הזאת:"],
+        size=44, fill=AMBER, opacity=1.0, line_gap=10, tracking_boost=True,
     )
     return canvas
 
@@ -619,9 +619,9 @@ def render() -> Path:
     shutil.copy2(mp4, ART / "DOWNLOAD_video_1.mp4")
 
     cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
-    for label, sec in (("hook", 1.3), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
+    for label, sec in (("hook", 1.2), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
         frame_at(int(sec * FPS), scalp, foam, clipper, temple, hands, logo).save(
-            ART / f"truth_v1_final_{label}.jpg", quality=92
+            ART / f"truth_v1_hook_{label}.jpg", quality=92
         )
 
     shutil.rmtree(frames, ignore_errors=True)
