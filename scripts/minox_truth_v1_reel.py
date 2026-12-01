@@ -44,12 +44,11 @@ S4 = 12.2  # final ~2.8s punch
 PCT80 = "\u200e80%\u200f"
 MAQAF = "\u05be"  # ־
 L80 = f"ל{MAQAF}{PCT80}"  # ל-80%
-B3 = f"ב{MAQAF}\u200e3\u200f"  # ב-3
 CLIFF = f"בפרק 2: הטעות שגורמת {L80} להפסיק"
+# Concise bottom hook — not stacked densely with the poll
 EP2_END = [
-    f"פרק 2: הטעות של {PCT80}",
-    f"{B3} השבועות הראשונים -",
-    "אל תפספסו.",
+    "פרק 2: איך לחזק נכון -",
+    f"ומה הטעות של {PCT80} בהתחלה?",
 ]
 
 
@@ -438,24 +437,24 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
-        # Final ~2.8s: crisp poll + stronger Ep.2 curiosity hook
+        # Final ~2.8s: clean poll first, one concise Ep.2 line below
         o1 = beat_op(t, S4, DUR, 0.28)
-        o2 = beat_op(t, S4 + 0.55, DUR, 0.28)
+        o2 = beat_op(t, S4 + 0.65, DUR, 0.28)
         sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
-            canvas, int(H * 0.30),
+            canvas, int(H * 0.34),
             ["איפה זה תופס אותך?"],
-            size=46, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            size=48, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.40),
+            canvas, int(H * 0.46),
             ["1 מפרצים  |  2 זקן  |  3 נשירה"],
-            size=36, fill=GOLD, opacity=o1, line_gap=10, align="center",
+            size=38, fill=GOLD, opacity=o1, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.54),
+            canvas, int(H * 0.66),
             EP2_END,
-            size=36, fill=AMBER, opacity=o2, line_gap=12, align="center", tracking_boost=True,
+            size=34, fill=AMBER, opacity=o2, line_gap=12, align="center",
         )
 
     if t >= S3:
