@@ -41,11 +41,10 @@ S3 = 10.2
 S4 = 12.2  # final ~2.8s punch
 
 # Stable RTL percent: LRI…PDI keeps 80% as an LTR island (no %80 / inverted dash).
-# Hebrew maqaf (־) is the standard hyphen before digits: ל-80%.
+# No maqaf/ASCII hyphen before 80% — it reads as a fat stray dash on screen.
 PCT80 = "\u206880%\u2069"  # LRI + 80% + PDI
-MAQAF = "\u05be"  # ־
 RLM = "\u200f"
-L80 = f"ל{MAQAF}{PCT80}"  # ל-80%
+L80 = f"ל{PCT80}"  # ל80% (clean, no oversized hyphen)
 
 
 def rtl_end(text: str) -> str:
@@ -57,11 +56,10 @@ def rtl_end(text: str) -> str:
     return text
 
 
-CLIFF = rtl_end(f"בפרק 2: הטעות שגורמת {L80} להפסיק")
-# Concise bottom hook — no orphan ASCII/maqaf hyphen that flips side
+CLIFF = f"בפרק 2 הטעות שגורמת {L80} להפסיק"
+# Tight closer: poll + one punch line (no stacked colon/hyphen clutter)
 EP2_END = [
-    rtl_end("פרק 2: איך לחזק נכון"),
-    rtl_end(f"ומה הטעות של {PCT80} בהתחלה?"),
+    rtl_end(f"בפרק 2 נחשוף את הטעות של {PCT80}"),
 ]
 
 
@@ -353,11 +351,11 @@ def frame_at(i, scalp, foam, clipper, product, logo) -> Image.Image:
         z0=1.08, z1=1.28, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.40,
         grade={"contrast": 1.30, "bright": 0.72, "color": 1.05}, wash=1.12,
     )
-    # Male thinning scalp bookend for poll (not lifestyle woman shot)
+    # Male thinning scalp bookend for poll — brighter, cleaner close
     p5 = plate(
         scalp, t, S4 - xfade, DUR + 0.1,
-        z0=1.55, z1=1.78, fx0=0.42, fx1=0.58, fy0=0.28, fy1=0.36,
-        grade={"contrast": 1.32, "bright": 0.74, "color": 0.94}, wash=1.08,
+        z0=1.48, z1=1.68, fx0=0.44, fx1=0.56, fy0=0.30, fy1=0.34,
+        grade={"contrast": 1.36, "bright": 0.82, "color": 0.98}, wash=0.98,
     )
 
     if t < S1:
@@ -453,24 +451,24 @@ def frame_at(i, scalp, foam, clipper, product, logo) -> Image.Image:
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
-        # Final ~2.8s: clean poll first, one concise Ep.2 line below
+        # Final ~2.8s: poll first, then one punch Ep.2 line — no fat | / hyphen clutter
         o1 = beat_op(t, S4, DUR, 0.28)
-        o2 = beat_op(t, S4 + 0.65, DUR, 0.28)
+        o2 = beat_op(t, S4 + 0.55, DUR, 0.28)
         sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
-            canvas, int(H * 0.34),
+            canvas, int(H * 0.32),
             [rtl_end("איפה זה תופס אותך?")],
-            size=48, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.46),
-            ["1 מפרצים  |  2 זקן  |  3 נשירה"],
-            size=38, fill=GOLD, opacity=o1, line_gap=10, align="center",
+            canvas, int(H * 0.44),
+            ["1 מפרצים  ·  2 זקן  ·  3 נשירה"],
+            size=40, fill=GOLD, opacity=o1, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.66),
+            canvas, int(H * 0.62),
             EP2_END,
-            size=34, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            size=38, fill=AMBER, opacity=o2, line_gap=12, align="center",
         )
 
     if t >= S3:
