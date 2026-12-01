@@ -38,10 +38,19 @@ GOLD = (255, 210, 88)
 S1 = 3.2
 S2 = 6.7
 S3 = 10.2
-S4 = 13.0
+S4 = 12.2  # final ~2.8s punch
 
+# Digits isolated with LRM; Hebrew maqaf (־) keeps ל-80% / ב-3 order stable in RTL
 PCT80 = "\u200e80%\u200f"
-CLIFF = f"בפרק 2: הטעות שגורמת ל{PCT80} להפסיק"
+MAQAF = "\u05be"  # ־
+L80 = f"ל{MAQAF}{PCT80}"  # ל-80%
+B3 = f"ב{MAQAF}\u200e3\u200f"  # ב-3
+CLIFF = f"בפרק 2: הטעות שגורמת {L80} להפסיק"
+EP2_END = [
+    f"פרק 2: הטעות של {PCT80}",
+    f"{B3} השבועות הראשונים -",
+    "אל תפספסו.",
+]
 
 
 def _font_path(serif: bool = False) -> str:
@@ -304,20 +313,24 @@ def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
 
 def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
     t = i / FPS
-    xfade = 0.55
+    # Soft dissolves BETWEEN beats — but never bleed clipper into mechanism
+    xfade = 0.40
+    cut = 0.22  # short dissolve starting AT urgency, not before
 
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
         z0=1.45, z1=1.85, fx0=0.46, fx1=0.58, fy0=0.32, fy1=0.22,
         grade={"contrast": 1.34, "bright": 0.80, "color": 0.95}, wash=1.05,
     )
+    # Foam holds through full mechanism sentence (until S2)
     p2 = plate(
-        foam, t, S1 - xfade, S2 + xfade,
-        z0=1.14, z1=1.40, fx0=0.44, fx1=0.56, fy0=0.46, fy1=0.34,
+        foam, t, S1 - xfade, S2 + cut,
+        z0=1.14, z1=1.38, fx0=0.44, fx1=0.56, fy0=0.46, fy1=0.34,
         grade={"contrast": 1.22, "bright": 0.62, "color": 0.92}, wash=1.1,
     )
+    # Clipper begins with urgency line — not during mechanism
     p3 = plate(
-        clipper, t, S2 - xfade, S3 + xfade,
+        clipper, t, S2, S3 + xfade,
         z0=1.18, z1=1.52, fx0=0.52, fx1=0.42, fy0=0.38, fy1=0.26,
         grade={"contrast": 1.30, "bright": 0.70, "color": 0.94}, wash=1.08,
     )
@@ -336,16 +349,24 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         u = ease_in_out((t - (S1 - xfade)) / xfade) if t > S1 - xfade else 0.0
         canvas = crossfade(p1, p2, u)
     elif t < S2:
-        u = ease_in_out((t - (S2 - xfade)) / xfade) if t > S2 - xfade else 0.0
-        canvas = crossfade(p2, p3, u)
+        # Pure wash visual through end of mechanism copy
+        canvas = p2
     elif t < S3:
-        u = ease_in_out((t - (S3 - xfade)) / xfade) if t > S3 - xfade else 0.0
-        canvas = crossfade(p3, p4, u)
+        # Clipper lands with urgency; tiny dissolve after the cut point only
+        u = ease_in_out((t - S2) / cut) if t < S2 + cut else 1.0
+        canvas = crossfade(p2, p3, u)
         pulse = beat_op(t, S2, S3, 0.5)
         canvas = flash_red(canvas, pulse * 0.85)
     elif t < S4:
-        u = ease_in_out((t - (S4 - xfade)) / xfade) if t > S4 - xfade else 0.0
-        canvas = crossfade(p4, p5, u)
+        u = ease_in_out((t - (S4 - xfade)) / xfade) if t > S4 - xfade else (
+            ease_in_out((t - S3) / xfade) if t < S3 + xfade else 0.0
+        )
+        if t < S3 + xfade:
+            canvas = crossfade(p3, p4, ease_in_out((t - S3) / xfade))
+        elif t > S4 - xfade:
+            canvas = crossfade(p4, p5, ease_in_out((t - (S4 - xfade)) / xfade))
+        else:
+            canvas = p4
     else:
         canvas = p5
 
@@ -417,23 +438,24 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
-        o1 = beat_op(t, S4, DUR, 0.32)
-        o2 = beat_op(t, S4 + 0.4, DUR, 0.3)
-        sc = pop(min(1.0, (t - S4) / 0.35))
+        # Final ~2.8s: crisp poll + stronger Ep.2 curiosity hook
+        o1 = beat_op(t, S4, DUR, 0.28)
+        o2 = beat_op(t, S4 + 0.55, DUR, 0.28)
+        sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
-            canvas, int(H * 0.38),
+            canvas, int(H * 0.30),
             ["איפה זה תופס אותך?"],
-            size=48, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            size=46, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.50),
+            canvas, int(H * 0.40),
             ["1 מפרצים  |  2 זקן  |  3 נשירה"],
-            size=36, fill=OFF, opacity=o1, line_gap=10, align="center",
+            size=36, fill=GOLD, opacity=o1, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.66),
-            ["לייק ושמירה לפרק הבא."],
-            size=40, fill=AMBER, opacity=o2, line_gap=10, align="center", tracking_boost=True,
+            canvas, int(H * 0.54),
+            EP2_END,
+            size=36, fill=AMBER, opacity=o2, line_gap=12, align="center", tracking_boost=True,
         )
 
     if t >= S3:
@@ -487,15 +509,34 @@ def make_audio(path: Path) -> None:
         airy = np.sin(2 * np.pi * 720 * tt) * np.exp(-14 * tt) * 0.22
         bed[i0 : i0 + length] += 0.055 * (sub + airy)
 
+    def tension_build(at: float, amp: float = 0.04, length_s: float = 1.35) -> None:
+        """Rising tension into warning / Ep.2 — still soft, not a thud."""
+        i0 = int(max(0.0, at) * sr)
+        length = min(int(length_s * sr), n - i0)
+        if length <= 0:
+            return
+        tt = np.arange(length) / sr
+        env = (tt / length_s) ** 1.35
+        tone = (
+            np.sin(2 * np.pi * (120 + 90 * tt / length_s) * tt)
+            + 0.45 * np.sin(2 * np.pi * (180 + 70 * tt / length_s) * tt + 0.4)
+        )
+        bed[i0 : i0 + length] += amp * tone * env
+
     rise(0.2, 0.025, 0.9)
     rise(S1, 0.028, 0.7)
-    rise(S2, 0.026, 0.65)
-    impact(S2 + 0.12)
+    # Build into urgency warning, then impact
+    tension_build(S2 - 1.2, amp=0.038, length_s=1.25)
+    rise(S2, 0.030, 0.7)
+    impact(S2 + 0.1)
     rise(S3, 0.027, 0.7)
-    rise(S4, 0.025, 0.65)
+    # Build into Ep.2 teaser / final punch
+    tension_build(S4 - 1.1, amp=0.042, length_s=1.3)
+    rise(S4, 0.030, 0.7)
+    impact(S4 + 0.08)
 
     peak = np.max(np.abs(bed)) + 1e-9
-    bed = bed / peak * 0.46
+    bed = bed / peak * 0.48
     fi, fo = int(0.22 * sr), int(0.6 * sr)
     bed[:fi] *= np.linspace(0, 1, fi)
     bed[-fo:] *= np.linspace(1, 0, fo)
@@ -579,9 +620,9 @@ def render() -> Path:
     shutil.copy2(mp4, ART / "DOWNLOAD_video_1.mp4")
 
     cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
-    for label, sec in (("hook", 1.3), ("mech", 4.8), ("fomo", 8.2), ("cliff", 11.4), ("engage", 14.0)):
+    for label, sec in (("hook", 1.3), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
         frame_at(int(sec * FPS), scalp, foam, clipper, temple, hands, logo).save(
-            ART / f"truth_v1_wow_{label}.jpg", quality=92
+            ART / f"truth_v1_final_{label}.jpg", quality=92
         )
 
     shutil.rmtree(frames, ignore_errors=True)
