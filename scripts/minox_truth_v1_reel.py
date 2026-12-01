@@ -44,12 +44,24 @@ S4 = 12.2  # final ~2.8s punch
 # Hebrew maqaf (־) is the standard hyphen before digits: ל-80%.
 PCT80 = "\u206880%\u2069"  # LRI + 80% + PDI
 MAQAF = "\u05be"  # ־
+RLM = "\u200f"
 L80 = f"ל{MAQAF}{PCT80}"  # ל-80%
-CLIFF = f"בפרק 2: הטעות שגורמת {L80} להפסיק"
-# Concise bottom hook — maqaf glued so no orphan ASCII hyphen flips side
+
+
+def rtl_end(text: str) -> str:
+    """Keep trailing Western punctuation on the RTL end (left), not flipped to the start."""
+    if not text:
+        return text
+    if text[-1] in ".:!?":
+        return text[:-1] + RLM + text[-1]
+    return text
+
+
+CLIFF = rtl_end(f"בפרק 2: הטעות שגורמת {L80} להפסיק")
+# Concise bottom hook — no orphan ASCII/maqaf hyphen that flips side
 EP2_END = [
-    f"פרק 2: איך לחזק נכון{MAQAF}",
-    f"ומה הטעות של {PCT80} בהתחלה?",
+    rtl_end("פרק 2: איך לחזק נכון"),
+    rtl_end(f"ומה הטעות של {PCT80} בהתחלה?"),
 ]
 
 
@@ -286,6 +298,7 @@ def plate(im, t, t0, t1, **kb) -> Image.Image:
     g = kb.pop("grade", {})
     wash = kb.pop("wash", 1.0)
     bg = grade(ken_burns(im, t, t0, t1, **kb), **g)
+    bg = bg.filter(ImageFilter.UnsharpMask(radius=1.2, percent=115, threshold=2))
     return cinematic_wash(bg, wash)
 
 
@@ -311,7 +324,7 @@ def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
     return out.convert("RGB")
 
 
-def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
+def frame_at(i, scalp, foam, clipper, product, logo) -> Image.Image:
     t = i / FPS
     # Soft dissolves BETWEEN beats — but never bleed clipper into mechanism
     xfade = 0.40
@@ -320,29 +333,31 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
         z0=1.45, z1=1.85, fx0=0.46, fx1=0.58, fy0=0.32, fy1=0.22,
-        grade={"contrast": 1.34, "bright": 0.80, "color": 0.95}, wash=1.05,
+        grade={"contrast": 1.38, "bright": 0.82, "color": 0.98}, wash=1.02,
     )
     # Foam holds through full mechanism sentence (until S2)
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
         z0=1.14, z1=1.38, fx0=0.44, fx1=0.56, fy0=0.46, fy1=0.34,
-        grade={"contrast": 1.22, "bright": 0.62, "color": 0.92}, wash=1.1,
+        grade={"contrast": 1.28, "bright": 0.66, "color": 0.96}, wash=1.06,
     )
     # Clipper begins with urgency line — not during mechanism
     p3 = plate(
         clipper, t, S2, S3 + xfade,
         z0=1.18, z1=1.52, fx0=0.52, fx1=0.42, fy0=0.38, fy1=0.26,
-        grade={"contrast": 1.30, "bright": 0.70, "color": 0.94}, wash=1.08,
+        grade={"contrast": 1.36, "bright": 0.72, "color": 0.96}, wash=1.04,
     )
+    # Product pack for Ep.2 cliff — treatment they quit too early
     p4 = plate(
-        temple, t, S3 - xfade, S4 + xfade,
-        z0=1.12, z1=1.34, fx0=0.54, fx1=0.42, fy0=0.44, fy1=0.32,
-        grade={"contrast": 1.20, "bright": 0.60, "color": 0.96}, wash=1.12,
+        product, t, S3 - xfade, S4 + xfade,
+        z0=1.08, z1=1.28, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.40,
+        grade={"contrast": 1.30, "bright": 0.72, "color": 1.05}, wash=1.12,
     )
+    # Male thinning scalp bookend for poll (not lifestyle woman shot)
     p5 = plate(
-        hands, t, S4 - xfade, DUR + 0.1,
-        z0=1.12, z1=1.36, fx0=0.46, fx1=0.56, fy0=0.34, fy1=0.26,
-        grade={"contrast": 1.18, "bright": 0.56, "color": 0.88}, wash=1.15,
+        scalp, t, S4 - xfade, DUR + 0.1,
+        z0=1.55, z1=1.78, fx0=0.42, fx1=0.58, fy0=0.28, fy1=0.36,
+        grade={"contrast": 1.32, "bright": 0.74, "color": 0.94}, wash=1.08,
     )
 
     if t < S1:
@@ -386,7 +401,7 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         )
         draw_lines(
             canvas, int(H * 0.60),
-            ["ומפספסים את האמת הזאת:"],
+            [rtl_end("ומפספסים את האמת הזאת:")],
             size=44, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
             tracking_boost=True,
         )
@@ -401,7 +416,7 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         )
         draw_lines(
             canvas, int(H * 0.58),
-            ["ומשפר זרימת דם", "לקרקפת."],
+            ["ומשפר זרימת דם", "לקרקפת"],
             size=44, fill=OFF, opacity=o2, line_gap=12, align="center",
         )
     elif t < S3:
@@ -410,17 +425,17 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         sc = pop(min(1.0, (t - S2) / 0.38))
         draw_lines(
             canvas, int(H * 0.34),
-            ["ברגע שהזקיק מת סופית -"],
+            ["ברגע שהזקיק מת סופית"],
             size=42, fill=RED, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.44),
-            ["אין דרך חזרה."],
+            ["אין דרך חזרה"],
             size=58, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.60),
-            ["כל חודש של דחייה", "סוגר עוד דלת."],
+            ["כל חודש של דחייה", "סוגר עוד דלת"],
             size=44, fill=AMBER, opacity=o2, line_gap=12, align="center",
         )
     elif t < S4:
@@ -434,7 +449,7 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         )
         draw_lines(
             canvas, int(H * 0.50),
-            ["דווקא רגע לפני", "שהתוצאות מתחילות."],
+            ["דווקא רגע לפני", "שהתוצאות מתחילות"],
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
@@ -444,7 +459,7 @@ def frame_at(i, scalp, foam, clipper, temple, hands, logo) -> Image.Image:
         sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
             canvas, int(H * 0.34),
-            ["איפה זה תופס אותך?"],
+            [rtl_end("איפה זה תופס אותך?")],
             size=48, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
@@ -564,7 +579,7 @@ def make_cover_still(scalp: Image.Image) -> Image.Image:
     )
     draw_lines(
         canvas, int(H * 0.60),
-        ["ומפספסים את האמת הזאת:"],
+        [rtl_end("ומפספסים את האמת הזאת:")],
         size=44, fill=AMBER, opacity=1.0, line_gap=10, tracking_boost=True,
     )
     return canvas
@@ -580,13 +595,12 @@ def render() -> Path:
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     foam = Image.open(ASSETS / "foam_hands.jpg").convert("RGB")
     clipper = Image.open(ASSETS / "clipper_crown.jpg").convert("RGB")
-    temple = Image.open(ASSETS / "barber_temple.jpg").convert("RGB")
-    hands = Image.open(ASSETS / "hands_hair.jpg").convert("RGB")
+    product = Image.open(ASSETS / "foam_gall.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
 
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, foam, clipper, temple, hands, logo)
+        im = frame_at(i, scalp, foam, clipper, product, logo)
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
             print(f"  {i}/{N}")
@@ -621,7 +635,7 @@ def render() -> Path:
 
     cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
     for label, sec in (("hook", 1.2), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
-        frame_at(int(sec * FPS), scalp, foam, clipper, temple, hands, logo).save(
+        frame_at(int(sec * FPS), scalp, foam, clipper, product, logo).save(
             ART / f"truth_v1_hook_{label}.jpg", quality=92
         )
 
