@@ -40,14 +40,15 @@ S2 = 6.7
 S3 = 10.2
 S4 = 12.2  # final ~2.8s punch
 
-# Digits isolated with LRM; Hebrew maqaf (־) keeps ל-80% / ב-3 order stable in RTL
-PCT80 = "\u200e80%\u200f"
+# Stable RTL percent: LRI…PDI keeps 80% as an LTR island (no %80 / inverted dash).
+# Hebrew maqaf (־) is the standard hyphen before digits: ל-80%.
+PCT80 = "\u206880%\u2069"  # LRI + 80% + PDI
 MAQAF = "\u05be"  # ־
 L80 = f"ל{MAQAF}{PCT80}"  # ל-80%
 CLIFF = f"בפרק 2: הטעות שגורמת {L80} להפסיק"
-# Concise bottom hook — not stacked densely with the poll
+# Concise bottom hook — maqaf glued so no orphan ASCII hyphen flips side
 EP2_END = [
-    "פרק 2: איך לחזק נכון -",
+    f"פרק 2: איך לחזק נכון{MAQAF}",
     f"ומה הטעות של {PCT80} בהתחלה?",
 ]
 
