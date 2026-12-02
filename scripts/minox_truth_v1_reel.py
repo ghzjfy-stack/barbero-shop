@@ -838,24 +838,19 @@ def make_cover_still(
     mid: Image.Image | None = None,
     barer: Image.Image | None = None,
 ) -> Image.Image:
-    canvas = die_slow(scalp, 0.95, fuller=fuller, mid=mid, barer=barer)
-    canvas = cinematic_wash(canvas, 0.78)
-    series_mark(canvas)
+    """TikTok cover — 2 lines max so the crown reads in the grid."""
+    canvas = die_slow(scalp, 1.0, fuller=fuller, mid=mid, barer=barer)
+    canvas = cinematic_wash(canvas, 0.72)
     draw_lines(
-        canvas, int(H * 0.34),
+        canvas, int(H * 0.42),
         ["השיער מת לאט לאט"],
-        size=52, fill=WHITE, opacity=1.0, line_gap=12,
-    )
-    draw_lines(
-        canvas, int(H * 0.46),
-        ["אחרי שנה"],
-        size=40, fill=GOLD, opacity=1.0, line_gap=10,
+        size=62, fill=WHITE, opacity=1.0, line_gap=12, align="center",
         backdrop=True,
     )
     draw_lines(
-        canvas, int(H * 0.58),
-        ["ככה זה נראה כשמחכים"],
-        size=40, fill=AMBER, opacity=1.0, line_gap=10,
+        canvas, int(H * 0.54),
+        ["האמת על מינוקס · פרק 1"],
+        size=36, fill=GOLD, opacity=1.0, line_gap=10, align="center",
         backdrop=True,
     )
     return canvas
