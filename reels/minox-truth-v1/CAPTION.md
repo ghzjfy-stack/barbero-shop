@@ -19,14 +19,29 @@ https://www.minox-shop.co.il/product/members-mark-foam-man
 Member's Mark קצף לגברים · משלוח עד הבית
 ```
 
-## YouTube — שורה 1 בתיאור
+## YouTube Shorts
+קובץ: `MinoxShop_truth_v1_YT.mp4` (כריכה = פריים ראשון, ~0.7 שנ׳)
+כותרת:
+```
+האמת על מינוקס · פרק 1 | השיער מת לאט לאט
+```
+תיאור — שורה 1 בתיאור:
 ```
 https://www.minox-shop.co.il/product/members-mark-foam-man
+
+האמת על מינוקס · פרק 1
+השיער מת לאט לאט — ככה זה נראה כשמחכים
+
+איפה זה תופס אותך?
+1 מפרצים  2 זקן  3 נשירה
+
+#מינוקסידיל #נשירתשיער #זקן #MinoxShop #Shorts
 ```
 
 ## קבצים
 - IG/TT/FB → `video_1.mp4` / `MinoxShop_truth_v1_18s.mp4`
-- כריכת טיקטוק → `MinoxShop_truth_v1_COVER.jpg`
+- YouTube Shorts → `MinoxShop_truth_v1_YT.mp4` (+ `/social/minox-truth-v1-yt.mp4`)
+- כריכת טיקטוק → `MinoxShop_truth_v1_COVER.jpg` / `/social/minox-truth-v1-cover.jpg`
 
 ## מבנה (~15 שנ׳)
 1. 0–3.2 הוק — הידלדלות מצפוף לקירח + חודשים
