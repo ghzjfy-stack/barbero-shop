@@ -43,10 +43,11 @@ S3 = 10.2
 S4 = 12.2  # final ~2.8s punch
 
 # Stable RTL percent: LRI…PDI keeps 80% as an LTR island (no %80 / inverted dash).
-# No maqaf/ASCII hyphen before 80% — it reads as a fat stray dash on screen.
 PCT80 = "\u206880%\u2069"  # LRI + 80% + PDI
 RLM = "\u200f"
-L80 = f"ל{PCT80}"  # ל80% (clean, no oversized hyphen)
+MAQAF = "\u05be"  # Hebrew ־
+L80 = f"ל{PCT80}"  # ל80% (poll/teaser)
+L80_MAQAF = f"ל{MAQAF}{PCT80}"  # ל־80% (cliff line)
 
 
 def rtl_end(text: str) -> str:
@@ -58,8 +59,8 @@ def rtl_end(text: str) -> str:
     return text
 
 
-# Clean story copy — no orphan hyphens/colons that flip in RTL
-CLIFF = f"בפרק 2 הטעות שגורמת {L80} להפסיק"
+# Clean story copy — cliff without "בפרק 2" prefix at ~10.5s
+CLIFF = f"הטעות שגורמת {L80_MAQAF} להפסיק"
 EP2_END = [
     f"בפרק 2 נחשוף את הטעות של {PCT80}",
 ]
@@ -659,8 +660,9 @@ def frame_at(
             backdrop=True,
         )
     elif t < S2:
-        o1 = beat_op(t, S1, S2, 0.38)
-        o2 = beat_op(t, S1 + 0.7, S2, 0.35)
+        # Fade out before the cut — no abrupt sub-second drop
+        o1 = beat_op(t, S1 + 0.05, S2 - 0.15, 0.52)
+        o2 = beat_op(t, S1 + 0.75, S2 - 0.15, 0.48)
         sc = pop(min(1.0, (t - S1) / 0.4))
         # Name the product so wash footage isn't read as the treatment itself
         draw_lines(
@@ -674,9 +676,9 @@ def frame_at(
             size=42, fill=OFF, opacity=o2, line_gap=12, align="center",
         )
     elif t < S3:
-        o1 = beat_op(t, S2, S3, 0.36)
-        o2 = beat_op(t, S2 + 0.7, S3, 0.34)
-        sc = pop(min(1.0, (t - S2) / 0.38))
+        o1 = beat_op(t, S2 + 0.05, S3 - 0.15, 0.52)
+        o2 = beat_op(t, S2 + 0.75, S3 - 0.15, 0.48)
+        sc = pop(min(1.0, (t - S2) / 0.4))
         draw_lines(
             canvas, int(H * 0.34),
             [rtl_end("ברגע שהזקיק מת סופית,")],
@@ -694,8 +696,8 @@ def frame_at(
             backdrop=True,
         )
     elif t < S4:
-        o1 = beat_op(t, S3, S4, 0.36)
-        o2 = beat_op(t, S3 + 0.55, S4, 0.34)
+        o1 = beat_op(t, S3 + 0.06, S4 - 0.12, 0.5)
+        o2 = beat_op(t, S3 + 0.65, S4 - 0.12, 0.48)
         sc = pop(min(1.0, (t - S3) / 0.4))
         draw_lines(
             canvas, int(H * 0.36),
@@ -709,25 +711,26 @@ def frame_at(
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
     else:
-        # Final ~2.8s: poll first, then one punch Ep.2 line — no fat | / hyphen clutter
-        o1 = beat_op(t, S4, DUR, 0.28)
-        o2 = beat_op(t, S4 + 0.55, DUR, 0.28)
+        # Final: ask+poll first, then Ep.2 alone — max 2 blocks at once
+        o_ask = beat_op(t, S4, S4 + 1.85, 0.42)
+        o_poll = beat_op(t, S4 + 0.22, S4 + 1.85, 0.42)
+        o_ep2 = beat_op(t, S4 + 1.75, DUR, 0.4)
         sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
-            canvas, int(H * 0.30),
+            canvas, int(H * 0.32),
             [rtl_end("איפה זה תופס אותך?")],
-            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            size=50, fill=WHITE, opacity=o_ask, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.42),
+            canvas, int(H * 0.44),
             ["1 מפרצים", "2 זקן", "3 נשירה"],
-            size=38, fill=GOLD, opacity=o1, line_gap=12, align="center",
+            size=38, fill=GOLD, opacity=o_poll, line_gap=12, align="center",
             backdrop=True,
         )
         draw_lines(
-            canvas, int(H * 0.64),
+            canvas, int(H * 0.58),
             EP2_END,
-            size=36, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            size=36, fill=AMBER, opacity=o_ep2, line_gap=12, align="center",
             backdrop=True,
         )
 
