@@ -838,24 +838,40 @@ def make_cover_still(
     mid: Image.Image | None = None,
     barer: Image.Image | None = None,
 ) -> Image.Image:
-    canvas = die_slow(scalp, 0.95, fuller=fuller, mid=mid, barer=barer)
-    canvas = cinematic_wash(canvas, 0.78)
-    series_mark(canvas)
+    """TikTok cover — curiosity + fear, readable in the middle safe zone."""
+    # Hard late-stage crown so the problem hits before the tap
+    canvas = die_slow(scalp, 1.0, fuller=fuller, mid=mid, barer=barer)
+    canvas = cinematic_wash(canvas, 0.72)
+    # Brand as series signal (not only a tiny eyebrow)
     draw_lines(
-        canvas, int(H * 0.34),
-        ["השיער מת לאט לאט"],
-        size=52, fill=WHITE, opacity=1.0, line_gap=12,
-    )
-    draw_lines(
-        canvas, int(H * 0.46),
-        ["אחרי שנה"],
-        size=40, fill=GOLD, opacity=1.0, line_gap=10,
+        canvas, int(H * 0.22),
+        ["האמת על מינוקס"],
+        size=46, fill=WHITE, opacity=1.0, line_gap=10, align="center",
         backdrop=True,
     )
     draw_lines(
-        canvas, int(H * 0.58),
+        canvas, int(H * 0.30),
+        ["פרק 1"],
+        size=34, fill=GOLD, opacity=1.0, line_gap=8, align="center",
+        backdrop=True,
+    )
+    # Scroll-stop hook
+    draw_lines(
+        canvas, int(H * 0.44),
+        ["השיער מת לאט לאט"],
+        size=58, fill=WHITE, opacity=1.0, line_gap=12, align="center",
+    )
+    draw_lines(
+        canvas, int(H * 0.56),
         ["ככה זה נראה כשמחכים"],
-        size=40, fill=AMBER, opacity=1.0, line_gap=10,
+        size=40, fill=AMBER, opacity=1.0, line_gap=10, align="center",
+        backdrop=True,
+    )
+    # Open loop — reason to tap in
+    draw_lines(
+        canvas, int(H * 0.68),
+        ["רוב האנשים מפספסים את זה"],
+        size=34, fill=GOLD, opacity=1.0, line_gap=10, align="center",
         backdrop=True,
     )
     return canvas

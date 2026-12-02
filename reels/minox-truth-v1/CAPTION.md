@@ -45,7 +45,8 @@ https://www.minox-shop.co.il/product/members-mark-foam-man
 ```
 
 ## קבצים
-- IG/TT/FB → `video_1.mp4` / `MinoxShop_truth_v1_18s.mp4` + `MinoxShop_truth_v1_COVER.jpg`
+- IG/TT/FB → `video_1.mp4` / `MinoxShop_truth_v1_18s.mp4`
+- כריכת טיקטוק (מושכת לכניסה) → `MinoxShop_truth_v1_COVER.jpg`
 
 ## מבנה (~15 שנ׳)
 1. 0–3.2 הוק — הידלדלות מצפוף לקירח + חודשים
