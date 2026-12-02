@@ -322,42 +322,31 @@ def _crown_mask(h: int, w: int, *, rx: float, ry: float, power: float = 1.2) -> 
 
 
 def make_fuller_scalp(scalp: Image.Image) -> Image.Image:
-    """Month-1 look — densest crop + hard crush so scalp barely shows."""
-    crop = cover_window(scalp, zoom=2.05, focus_x=0.74, focus_y=0.66)
-    crop = grade(crop, contrast=1.30, bright=0.58, color=1.04)
-    arr = np.asarray(crop).astype(np.float32)
-    h, w = arr.shape[:2]
-    mask = _crown_mask(h, w, rx=w * 0.38, ry=h * 0.32, power=0.85)
-    lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
-    hair = np.array([34.0, 26.0, 20.0], dtype=np.float32)
-    # Crush every bright scalp hole hard — must read as "still has hair"
-    holes = np.clip((lum - 28.0) / 55.0, 0.0, 1.0)[..., None] * mask
-    arr = arr * (1.0 - holes * 0.92) + hair * (holes * 0.92)
-    arr = arr * (1.0 - mask * 0.22)
-    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+    """Month-1 — denser real crop only. No black paint, no circular stain."""
+    crop = cover_window(scalp, zoom=2.05, focus_x=0.76, focus_y=0.68)
+    # Even grade — never crush into a black blob
+    return grade(crop, contrast=1.12, bright=0.88, color=1.02)
 
 
 def make_mid_scalp(scalp: Image.Image) -> Image.Image:
-    """Month-6 look — clear thinning, familiar mid stage."""
-    crop = cover_window(scalp, zoom=1.58, focus_x=0.52, focus_y=0.34)
-    return grade(crop, contrast=1.22, bright=0.88, color=0.98)
+    """Month-6 — move into the thinning crown."""
+    crop = cover_window(scalp, zoom=1.55, focus_x=0.50, focus_y=0.32)
+    return grade(crop, contrast=1.18, bright=0.94, color=0.98)
 
 
 def make_barer_scalp(scalp: Image.Image) -> Image.Image:
-    """Year look — hard into bald crown, unmistakable loss."""
-    crop = cover_window(scalp, zoom=1.48, focus_x=0.50, focus_y=0.22)
-    crop = grade(crop, contrast=1.34, bright=1.08, color=0.94)
+    """Year — wide bald crown, natural skin lift (no fog disc)."""
+    crop = cover_window(scalp, zoom=1.42, focus_x=0.50, focus_y=0.20)
+    crop = grade(crop, contrast=1.26, bright=1.06, color=0.96)
     arr = np.asarray(crop).astype(np.float32)
     h, w = arr.shape[:2]
-    mask = _crown_mask(h, w, rx=w * 0.48, ry=h * 0.40, power=0.8)
+    mask = _crown_mask(h, w, rx=w * 0.42, ry=h * 0.34, power=1.0)
     lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
-    bright = (lum > 105) & (mask[..., 0] > 0.15)
-    skin = arr[bright].mean(axis=0) if bright.any() else np.array([205.0, 172.0, 146.0], dtype=np.float32)
-    skin = np.clip(skin * 1.1 + np.array([14.0, 8.0, 4.0], dtype=np.float32), 0, 255)
-    hair_bits = np.clip((160.0 - lum) / 110.0, 0.0, 1.0)[..., None] * mask
-    wiped = arr * (1.0 - hair_bits * 0.85) + skin * (hair_bits * 0.85)
-    wiped = wiped * (1.0 - mask * 0.35) + skin * (mask * 0.35)
-    wiped = wiped + mask * 22.0
+    bright = (lum > 115) & (mask[..., 0] > 0.25)
+    skin = arr[bright].mean(axis=0) if bright.any() else np.array([200.0, 168.0, 142.0], dtype=np.float32)
+    hair_bits = np.clip((145.0 - lum) / 100.0, 0.0, 1.0)[..., None] * mask
+    wiped = arr * (1.0 - hair_bits * 0.55) + skin * (hair_bits * 0.55)
+    wiped = wiped + mask * 12.0
     return Image.fromarray(np.clip(wiped, 0, 255).astype(np.uint8), "RGB")
 
 
@@ -573,8 +562,8 @@ def frame_at(
     # Tiny living breath on the morph so it doesn't feel frozen
     breath = 1.0 + 0.012 * math.sin(t * 1.5)
     p1 = cover_window(morph, zoom=breath, focus_x=0.50, focus_y=0.32 + 0.01 * math.sin(t * 1.1))
-    p1 = cinematic_wash(p1, 0.78)
-    p1 = light_sweep(p1, t, strength=0.05)
+    p1 = cinematic_wash(p1, 0.62)
+    p1 = light_sweep(p1, t, strength=0.04)
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
         z0=1.12, z1=1.32, fx0=0.44, fx1=0.54, fy0=0.46, fy1=0.36,
