@@ -2,6 +2,7 @@
 """MinoxShop — האמת על מינוקס · פרק 1 (calm premium story cut).
 
 ~15s · 1080×1920 · Hebrew RTL · living plates, gentle motion.
+Hook: progressive crown thinning — hair dies slowly if you wait.
 Clean copy, soft camera, pleasant storytelling — not a slide deck.
 """
 
@@ -312,6 +313,39 @@ def soft_grain(canvas: Image.Image, i: int, amount: float = 1.1) -> Image.Image:
     return Image.fromarray(arr.astype(np.uint8), "RGB")
 
 
+def die_slow(im: Image.Image, progress: float) -> Image.Image:
+    """Crown thins over time — eye-catching 'hair dies slowly' if untreated.
+
+    progress 0 = denser look; 1 = more exposed scalp. Slow and readable.
+    """
+    u = ease_in_out(max(0.0, min(1.0, progress)))
+    arr = np.asarray(im).astype(np.float32)
+    h, w = arr.shape[:2]
+    yy, xx = np.ogrid[0:h, 0:w]
+    # Expanding crown oval — starts tight, grows as follicles "die"
+    cx, cy = w * 0.50, h * 0.36
+    rx = w * (0.22 + 0.16 * u)
+    ry = h * (0.16 + 0.14 * u)
+    dist = ((xx - cx) / max(1.0, rx)) ** 2 + ((yy - cy) / max(1.0, ry)) ** 2
+    mask = np.clip(1.0 - dist, 0.0, 1.0)
+    mask = mask ** 1.35
+    # Soft feather so it never looks like a sticker
+    mask = np.clip(mask * 1.15, 0.0, 1.0)[..., None]
+
+    # Start denser: gently darken bright scalp speckles
+    denser = arr * (1.0 - (1.0 - u) * 0.18 * mask) - (1.0 - u) * 10.0 * mask
+    # End more bald: lift toward warm scalp tone + desaturate hair
+    skin = np.array([204.0, 168.0, 138.0], dtype=np.float32)
+    reveal = u * 0.72
+    lifted = denser * (1.0 - mask * reveal * 0.55) + skin * (mask * reveal * 0.55)
+    gray = lifted.mean(axis=2, keepdims=True)
+    desat = lifted * (1.0 - mask * u * 0.38) + gray * (mask * u * 0.38)
+    # Slight extra lift on midtones so thinning reads at a glance
+    desat = desat + mask * u * 14.0
+    out = np.clip(desat, 0, 255).astype(np.uint8)
+    return Image.fromarray(out, "RGB")
+
+
 def draw_lines(
     canvas: Image.Image,
     y: int,
@@ -484,10 +518,13 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
 
     p1 = plate(
         scalp, t, 0.0, S1 + xfade,
-        z0=1.40, z1=1.72, fx0=0.46, fx1=0.56, fy0=0.34, fy1=0.24,
-        grade={"contrast": 1.34, "bright": 0.84, "color": 0.98}, wash=1.00,
-        drift=0.75, sweep=0.10, video=loops.get("scalp"),
+        z0=1.36, z1=1.68, fx0=0.48, fx1=0.52, fy0=0.36, fy1=0.28,
+        grade={"contrast": 1.30, "bright": 0.88, "color": 0.98}, wash=0.92,
+        drift=0.55, sweep=0.07, video=loops.get("scalp"),
     )
+    # First pull: hair dies slowly on the crown — readable, not rushed
+    die_u = ease_in_out(min(1.0, t / max(0.001, S1 - 0.45)))
+    p1 = die_slow(p1, die_u)
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
         z0=1.12, z1=1.32, fx0=0.44, fx1=0.54, fy0=0.46, fy1=0.36,
@@ -539,19 +576,19 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
 
     # —— kinetic story type ——
     if t < S1:
-        # Pattern-interrupt hook: line1 @0.0s, highlighted line2 @~0.6s
-        o1 = beat_op(t, 0.0, S1, 0.22)
-        o2 = beat_op(t, 0.6, S1, 0.28)
-        sc = pop(min(1.0, t / 0.35))
+        # Let the dying scalp catch the eye first, then the fear line
+        o1 = beat_op(t, 0.35, S1, 0.28)
+        o2 = beat_op(t, 1.35, S1, 0.32)
+        sc = pop(min(1.0, max(0.0, (t - 0.35) / 0.40)))
         draw_lines(
-            canvas, int(H * 0.40),
-            ["רוב האנשים קונים", "מינוקסידיל"],
-            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
+            canvas, int(H * 0.38),
+            ["השיער מת לאט לאט"],
+            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.60),
-            ["ומפספסים את האמת הזאת"],
-            size=44, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
+            canvas, int(H * 0.52),
+            ["ככה זה נראה כשמחכים"],
+            size=42, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
         )
     elif t < S2:
         o1 = beat_op(t, S1, S2, 0.38)
@@ -718,17 +755,17 @@ def make_cover_still(scalp: Image.Image) -> Image.Image:
         bright=0.80,
         color=0.95,
     )
-    canvas = cinematic_wash(bg, 1.05)
+    canvas = die_slow(cinematic_wash(bg, 0.95), 0.72)
     series_mark(canvas)
     draw_lines(
-        canvas, int(H * 0.40),
-        ["רוב האנשים קונים", "מינוקסידיל"],
-        size=50, fill=WHITE, opacity=1.0, line_gap=12,
+        canvas, int(H * 0.38),
+        ["השיער מת לאט לאט"],
+        size=52, fill=WHITE, opacity=1.0, line_gap=12,
     )
     draw_lines(
-        canvas, int(H * 0.60),
-        ["ומפספסים את האמת הזאת"],
-        size=44, fill=AMBER, opacity=1.0, line_gap=10,
+        canvas, int(H * 0.52),
+        ["ככה זה נראה כשמחכים"],
+        size=42, fill=AMBER, opacity=1.0, line_gap=10,
     )
     return canvas
 
