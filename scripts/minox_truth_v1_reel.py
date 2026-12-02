@@ -579,11 +579,12 @@ def frame_at(
     p1 = cover_window(morph, zoom=breath, focus_x=0.50, focus_y=0.32 + 0.01 * math.sin(t * 1.1))
     p1 = cinematic_wash(p1, 0.62)
     p1 = light_sweep(p1, t, strength=0.04)
+    # Men's follicle close-up (not women's salon wash) — matches "זקיקים חיים"
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
-        z0=1.12, z1=1.32, fx0=0.44, fx1=0.54, fy0=0.46, fy1=0.36,
-        grade={"contrast": 1.26, "bright": 0.70, "color": 0.97}, wash=1.02,
-        drift=0.70, sweep=0.12, video=loops.get("foam"),
+        z0=1.58, z1=1.82, fx0=0.48, fx1=0.54, fy0=0.34, fy1=0.28,
+        grade={"contrast": 1.30, "bright": 0.80, "color": 0.96}, wash=0.94,
+        drift=0.88, sweep=0.15, video=loops.get("foam"),
     )
     p3 = plate(
         clipper, t, S2, S3 + xfade,
@@ -593,9 +594,9 @@ def frame_at(
     )
     p4 = plate(
         product, t, S3 - xfade, S4 + xfade,
-        z0=1.06, z1=1.20, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.42,
-        grade={"contrast": 1.28, "bright": 0.76, "color": 1.04}, wash=1.08,
-        drift=0.60, sweep=0.14, video=loops.get("product"),
+        z0=1.06, z1=1.22, fx0=0.50, fx1=0.46, fy0=0.48, fy1=0.40,
+        grade={"contrast": 1.30, "bright": 0.78, "color": 1.05}, wash=1.05,
+        drift=0.72, sweep=0.16, video=loops.get("product"),
     )
     p5 = plate(
         scalp, t, S4 - xfade, DUR + 0.1,
@@ -664,7 +665,6 @@ def frame_at(
         o1 = beat_op(t, S1 + 0.05, S2 - 0.15, 0.52)
         o2 = beat_op(t, S1 + 0.75, S2 - 0.15, 0.48)
         sc = pop(min(1.0, (t - S1) / 0.4))
-        # Name the product so wash footage isn't read as the treatment itself
         draw_lines(
             canvas, int(H * 0.34),
             ["מינוקסידיל מעיר רק", "זקיקים שעוד חיים"],
@@ -672,8 +672,8 @@ def frame_at(
         )
         draw_lines(
             canvas, int(H * 0.58),
-            ["שטיפה לבד", "לא מעירה זקיקים"],
-            size=42, fill=OFF, opacity=o2, line_gap=12, align="center",
+            ["זקיק מת", "כבר לא מגיב"],
+            size=44, fill=OFF, opacity=o2, line_gap=12, align="center",
         )
     elif t < S3:
         o1 = beat_op(t, S2 + 0.05, S3 - 0.15, 0.52)
@@ -709,6 +709,13 @@ def frame_at(
             canvas, int(H * 0.50),
             ["דווקא רגע לפני", "שהתוצאות מתחילות"],
             size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
+        )
+        # Soft brand whisper only on product beat — no URL clutter
+        draw_lines(
+            canvas, int(H * 0.72),
+            ["MinoxShop"],
+            size=28, fill=GOLD, opacity=o2 * 0.85, line_gap=8, align="center",
+            backdrop=True,
         )
     else:
         # Final: ask+poll first, then Ep.2 alone — max 2 blocks at once
@@ -862,7 +869,8 @@ def render() -> Path:
     frames.mkdir()
 
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
-    foam = Image.open(ASSETS / "foam_hands.jpg").convert("RGB")
+    # Mech plate: men's scalp/follicles (replaces mismatched women's wash)
+    foam = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     clipper = Image.open(ASSETS / "clipper_crown.jpg").convert("RGB")
     product = Image.open(ASSETS / "foam_gall.jpg").convert("RGB")
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
@@ -873,7 +881,7 @@ def render() -> Path:
     plates.mkdir(parents=True, exist_ok=True)
     plate_specs = {
         "scalp": (ASSETS / "scalp.jpg", "drift"),
-        "foam": (ASSETS / "foam_hands.jpg", "drift"),
+        "foam": (ASSETS / "scalp.jpg", "orbit"),  # follicle living plate
         "clipper": (ASSETS / "clipper_crown.jpg", "buzz"),
         "product": (ASSETS / "foam_gall.jpg", "orbit"),
     }
