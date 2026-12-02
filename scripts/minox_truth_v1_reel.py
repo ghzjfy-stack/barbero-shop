@@ -313,37 +313,77 @@ def soft_grain(canvas: Image.Image, i: int, amount: float = 1.1) -> Image.Image:
     return Image.fromarray(arr.astype(np.uint8), "RGB")
 
 
-def die_slow(im: Image.Image, progress: float) -> Image.Image:
-    """Crown thins over time — eye-catching 'hair dies slowly' if untreated.
-
-    progress 0 = denser look; 1 = more exposed scalp. Slow and readable.
-    """
-    u = ease_in_out(max(0.0, min(1.0, progress)))
-    arr = np.asarray(im).astype(np.float32)
-    h, w = arr.shape[:2]
+def _crown_mask(h: int, w: int, *, rx: float, ry: float, power: float = 1.2) -> np.ndarray:
     yy, xx = np.ogrid[0:h, 0:w]
-    # Expanding crown oval — starts tight, grows as follicles "die"
-    cx, cy = w * 0.50, h * 0.36
-    rx = w * (0.22 + 0.16 * u)
-    ry = h * (0.16 + 0.14 * u)
+    cx, cy = w * 0.50, h * 0.34
     dist = ((xx - cx) / max(1.0, rx)) ** 2 + ((yy - cy) / max(1.0, ry)) ** 2
-    mask = np.clip(1.0 - dist, 0.0, 1.0)
-    mask = mask ** 1.35
-    # Soft feather so it never looks like a sticker
-    mask = np.clip(mask * 1.15, 0.0, 1.0)[..., None]
+    mask = np.clip(1.0 - dist, 0.0, 1.0) ** power
+    return np.clip(mask * 1.2, 0.0, 1.0)[..., None]
 
-    # Start denser: gently darken bright scalp speckles
-    denser = arr * (1.0 - (1.0 - u) * 0.18 * mask) - (1.0 - u) * 10.0 * mask
-    # End more bald: lift toward warm scalp tone + desaturate hair
-    skin = np.array([204.0, 168.0, 138.0], dtype=np.float32)
-    reveal = u * 0.72
-    lifted = denser * (1.0 - mask * reveal * 0.55) + skin * (mask * reveal * 0.55)
-    gray = lifted.mean(axis=2, keepdims=True)
-    desat = lifted * (1.0 - mask * u * 0.38) + gray * (mask * u * 0.38)
-    # Slight extra lift on midtones so thinning reads at a glance
-    desat = desat + mask * u * 14.0
-    out = np.clip(desat, 0, 255).astype(np.uint8)
-    return Image.fromarray(out, "RGB")
+
+def make_fuller_scalp(scalp: Image.Image) -> Image.Image:
+    """Month-1 look — densest crop + hard crush so scalp barely shows."""
+    crop = cover_window(scalp, zoom=2.05, focus_x=0.74, focus_y=0.66)
+    crop = grade(crop, contrast=1.30, bright=0.58, color=1.04)
+    arr = np.asarray(crop).astype(np.float32)
+    h, w = arr.shape[:2]
+    mask = _crown_mask(h, w, rx=w * 0.38, ry=h * 0.32, power=0.85)
+    lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    hair = np.array([34.0, 26.0, 20.0], dtype=np.float32)
+    # Crush every bright scalp hole hard — must read as "still has hair"
+    holes = np.clip((lum - 28.0) / 55.0, 0.0, 1.0)[..., None] * mask
+    arr = arr * (1.0 - holes * 0.92) + hair * (holes * 0.92)
+    arr = arr * (1.0 - mask * 0.22)
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
+def make_mid_scalp(scalp: Image.Image) -> Image.Image:
+    """Month-6 look — clear thinning, familiar mid stage."""
+    crop = cover_window(scalp, zoom=1.58, focus_x=0.52, focus_y=0.34)
+    return grade(crop, contrast=1.22, bright=0.88, color=0.98)
+
+
+def make_barer_scalp(scalp: Image.Image) -> Image.Image:
+    """Year look — hard into bald crown, unmistakable loss."""
+    crop = cover_window(scalp, zoom=1.48, focus_x=0.50, focus_y=0.22)
+    crop = grade(crop, contrast=1.34, bright=1.08, color=0.94)
+    arr = np.asarray(crop).astype(np.float32)
+    h, w = arr.shape[:2]
+    mask = _crown_mask(h, w, rx=w * 0.48, ry=h * 0.40, power=0.8)
+    lum = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+    bright = (lum > 105) & (mask[..., 0] > 0.15)
+    skin = arr[bright].mean(axis=0) if bright.any() else np.array([205.0, 172.0, 146.0], dtype=np.float32)
+    skin = np.clip(skin * 1.1 + np.array([14.0, 8.0, 4.0], dtype=np.float32), 0, 255)
+    hair_bits = np.clip((160.0 - lum) / 110.0, 0.0, 1.0)[..., None] * mask
+    wiped = arr * (1.0 - hair_bits * 0.85) + skin * (hair_bits * 0.85)
+    wiped = wiped * (1.0 - mask * 0.35) + skin * (mask * 0.35)
+    wiped = wiped + mask * 22.0
+    return Image.fromarray(np.clip(wiped, 0, 255).astype(np.uint8), "RGB")
+
+
+def die_slow(
+    im: Image.Image,
+    progress: float,
+    *,
+    fuller: Image.Image | None = None,
+    mid: Image.Image | None = None,
+    barer: Image.Image | None = None,
+) -> Image.Image:
+    """Three hard stages (חודש 1 → 6 → שנה) — jumps people instantly recognize."""
+    u = max(0.0, min(1.0, progress))
+    src_a = fuller if fuller is not None else make_fuller_scalp(im)
+    src_m = mid if mid is not None else make_mid_scalp(im)
+    src_b = barer if barer is not None else make_barer_scalp(im)
+    # Hold each stage; short dissolve only at the jump
+    if u < 0.30:
+        return src_a.copy()
+    if u < 0.38:
+        return Image.blend(src_a, src_m, ease_in_out((u - 0.30) / 0.08))
+    if u < 0.64:
+        return src_m.copy()
+    if u < 0.72:
+        return Image.blend(src_m, src_b, ease_in_out((u - 0.64) / 0.08))
+    return src_b.copy()
 
 
 def draw_lines(
@@ -509,22 +549,32 @@ def flash_red(canvas: Image.Image, amount: float) -> Image.Image:
     return out.convert("RGB")
 
 
-def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) -> Image.Image:
+def frame_at(
+    i,
+    scalp,
+    foam,
+    clipper,
+    product,
+    logo,
+    loops: dict | None = None,
+    fuller: Image.Image | None = None,
+    mid: Image.Image | None = None,
+    barer: Image.Image | None = None,
+) -> Image.Image:
     t = i / FPS
     loops = loops or {}
     # Soft story dissolves — pleasant, not whip-cut
     xfade = 0.38
     cut = 0.28
 
-    p1 = plate(
-        scalp, t, 0.0, S1 + xfade,
-        z0=1.36, z1=1.68, fx0=0.48, fx1=0.52, fy0=0.36, fy1=0.28,
-        grade={"contrast": 1.30, "bright": 0.88, "color": 0.98}, wash=0.92,
-        drift=0.55, sweep=0.07, video=loops.get("scalp"),
-    )
-    # First pull: hair dies slowly on the crown — readable, not rushed
-    die_u = ease_in_out(min(1.0, t / max(0.001, S1 - 0.45)))
-    p1 = die_slow(p1, die_u)
+    # Hard familiar pull: חודש 1 → חודש 6 → אחרי שנה
+    die_u = min(1.0, t / max(0.001, S1 - 0.2))
+    morph = die_slow(scalp, die_u, fuller=fuller, mid=mid, barer=barer)
+    # Tiny living breath on the morph so it doesn't feel frozen
+    breath = 1.0 + 0.012 * math.sin(t * 1.5)
+    p1 = cover_window(morph, zoom=breath, focus_x=0.50, focus_y=0.32 + 0.01 * math.sin(t * 1.1))
+    p1 = cinematic_wash(p1, 0.78)
+    p1 = light_sweep(p1, t, strength=0.05)
     p2 = plate(
         foam, t, S1 - xfade, S2 + cut,
         z0=1.12, z1=1.32, fx0=0.44, fx1=0.54, fy0=0.46, fy1=0.36,
@@ -576,19 +626,32 @@ def frame_at(i, scalp, foam, clipper, product, logo, loops: dict | None = None) 
 
     # —— kinetic story type ——
     if t < S1:
-        # Let the dying scalp catch the eye first, then the fear line
-        o1 = beat_op(t, 0.35, S1, 0.28)
-        o2 = beat_op(t, 1.35, S1, 0.32)
-        sc = pop(min(1.0, max(0.0, (t - 0.35) / 0.40)))
+        # Visual denser→bald first; familiar month beat; then fear line
+        o1 = beat_op(t, 0.18, S1, 0.24)
+        o2 = beat_op(t, 0.32, S1, 0.24)
+        o3 = beat_op(t, 1.35, S1, 0.28)
+        sc = pop(min(1.0, max(0.0, (t - 0.25) / 0.38)))
+        # Match hard visual stages exactly
+        if die_u < 0.34:
+            month = "חודש 1"
+        elif die_u < 0.68:
+            month = "חודש 6"
+        else:
+            month = "אחרי שנה"
         draw_lines(
-            canvas, int(H * 0.38),
+            canvas, int(H * 0.34),
             ["השיער מת לאט לאט"],
             size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=12, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.52),
+            canvas, int(H * 0.46),
+            [month],
+            size=40, fill=GOLD, opacity=o2, scale=1.0, line_gap=10, align="center",
+        )
+        draw_lines(
+            canvas, int(H * 0.58),
             ["ככה זה נראה כשמחכים"],
-            size=42, fill=AMBER, opacity=o2, scale=1.0, line_gap=10, align="center",
+            size=40, fill=AMBER, opacity=o3, scale=1.0, line_gap=10, align="center",
         )
     elif t < S2:
         o1 = beat_op(t, S1, S2, 0.38)
@@ -748,24 +811,29 @@ def make_audio(path: Path) -> None:
         w.writeframes(b"".join(struct.pack("<h", int(x * 25500)) for x in np.clip(bed, -1, 1)))
 
 
-def make_cover_still(scalp: Image.Image) -> Image.Image:
-    bg = grade(
-        cover_window(scalp, zoom=1.62, focus_x=0.52, focus_y=0.28),
-        contrast=1.32,
-        bright=0.80,
-        color=0.95,
-    )
-    canvas = die_slow(cinematic_wash(bg, 0.95), 0.72)
+def make_cover_still(
+    scalp: Image.Image,
+    fuller: Image.Image | None = None,
+    mid: Image.Image | None = None,
+    barer: Image.Image | None = None,
+) -> Image.Image:
+    canvas = die_slow(scalp, 0.95, fuller=fuller, mid=mid, barer=barer)
+    canvas = cinematic_wash(canvas, 0.78)
     series_mark(canvas)
     draw_lines(
-        canvas, int(H * 0.38),
+        canvas, int(H * 0.34),
         ["השיער מת לאט לאט"],
         size=52, fill=WHITE, opacity=1.0, line_gap=12,
     )
     draw_lines(
-        canvas, int(H * 0.52),
+        canvas, int(H * 0.46),
+        ["אחרי שנה"],
+        size=40, fill=GOLD, opacity=1.0, line_gap=10,
+    )
+    draw_lines(
+        canvas, int(H * 0.58),
         ["ככה זה נראה כשמחכים"],
-        size=42, fill=AMBER, opacity=1.0, line_gap=10,
+        size=40, fill=AMBER, opacity=1.0, line_gap=10,
     )
     return canvas
 
@@ -806,12 +874,21 @@ def render() -> Path:
             print(f"  baked {dest.name} ({mode})")
         loops[key] = VideoLoop(dest)
 
+    # Precompute 3 hard stages — jumps people recognize instantly
+    print("Building denser→mid→bald hook plates…")
+    fuller = make_fuller_scalp(scalp)
+    mid = make_mid_scalp(scalp)
+    barer = make_barer_scalp(scalp)
+
     print(f"Rendering {N} frames…")
     for i in range(N):
-        im = frame_at(i, scalp, foam, clipper, product, logo, loops=loops)
+        im = frame_at(
+            i, scalp, foam, clipper, product, logo,
+            loops=loops, fuller=fuller, mid=mid, barer=barer,
+        )
         im.save(frames / f"f_{i:05d}.png")
         if i % 60 == 0:
-            print(f"  {i}/{N}")
+            print(f"  {i}/{N}", flush=True)
 
     audio = OUT / "audio.wav"
     make_audio(audio)
@@ -829,7 +906,7 @@ def render() -> Path:
     ]
     subprocess.check_call(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    cover = make_cover_still(scalp)
+    cover = make_cover_still(scalp, fuller=fuller, mid=mid, barer=barer)
     cover_path = OUT / "MinoxShop_truth_v1_COVER.jpg"
     cover.save(cover_path, quality=95, optimize=True)
 
@@ -843,9 +920,10 @@ def render() -> Path:
 
     cover.save(ART / "truth_v1_wow_cover.jpg", quality=95)
     for label, sec in (("hook", 1.2), ("mech", 5.8), ("fomo", 7.2), ("cliff", 11.0), ("engage", 13.6)):
-        frame_at(int(sec * FPS), scalp, foam, clipper, product, logo, loops=loops).save(
-            ART / f"truth_v1_hook_{label}.jpg", quality=92
-        )
+        frame_at(
+            int(sec * FPS), scalp, foam, clipper, product, logo,
+            loops=loops, fuller=fuller, mid=mid, barer=barer,
+        ).save(ART / f"truth_v1_hook_{label}.jpg", quality=92)
 
     for vl in loops.values():
         vl.cleanup()
