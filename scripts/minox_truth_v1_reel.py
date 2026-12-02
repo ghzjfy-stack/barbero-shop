@@ -388,6 +388,7 @@ def draw_lines(
     align: str = "center",  # center | leftish | rightish
     serif: bool = False,
     tracking_boost: bool = False,
+    backdrop: bool = False,
 ) -> None:
     if opacity <= 0.02:
         return
@@ -399,6 +400,19 @@ def draw_lines(
 
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
+    if backdrop:
+        # Soft plate so yellow/gold lines stay readable on light scalp
+        pad_x, pad_y = 26, 14
+        d.rounded_rectangle(
+            (
+                (W - block_w) // 2 - pad_x,
+                y - pad_y,
+                (W + block_w) // 2 + pad_x,
+                y + block_h - line_gap + pad_y,
+            ),
+            radius=18,
+            fill=(0, 0, 0, int(150 * opacity)),
+        )
     for i, ln in enumerate(lines):
         tw, th = sizes[i]
         if align == "leftish":
@@ -410,10 +424,10 @@ def draw_lines(
         yy = y + i * line_h
         # deep multi-pass shadow (readable without boxes)
         for dx, dy, a in (
-            (0, 6, int(150 * opacity)),
-            (0, 4, int(190 * opacity)),
-            (2, 7, int(80 * opacity)),
-            (-2, 5, int(70 * opacity)),
+            (0, 6, int((190 if backdrop else 150) * opacity)),
+            (0, 4, int((220 if backdrop else 190) * opacity)),
+            (2, 7, int((110 if backdrop else 80) * opacity)),
+            (-2, 5, int((100 if backdrop else 70) * opacity)),
         ):
             d.text((x + dx, yy + dy), ln, font=fnt, fill=(0, 0, 0, a))
         d.text((x, yy), ln, font=fnt, fill=(*fill, int(255 * opacity)))
@@ -636,25 +650,28 @@ def frame_at(
             canvas, int(H * 0.46),
             [month],
             size=40, fill=GOLD, opacity=o2, scale=1.0, line_gap=10, align="center",
+            backdrop=True,
         )
         draw_lines(
             canvas, int(H * 0.58),
             ["ככה זה נראה כשמחכים"],
             size=40, fill=AMBER, opacity=o3, scale=1.0, line_gap=10, align="center",
+            backdrop=True,
         )
     elif t < S2:
         o1 = beat_op(t, S1, S2, 0.38)
         o2 = beat_op(t, S1 + 0.7, S2, 0.35)
         sc = pop(min(1.0, (t - S1) / 0.4))
+        # Name the product so wash footage isn't read as the treatment itself
         draw_lines(
-            canvas, int(H * 0.36),
-            ["הוא מעיר רק", "זקיקים שעוד חיים"],
-            size=54, fill=WHITE, opacity=o1, scale=sc, line_gap=14, align="center",
+            canvas, int(H * 0.34),
+            ["מינוקסידיל מעיר רק", "זקיקים שעוד חיים"],
+            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=14, align="center",
         )
         draw_lines(
             canvas, int(H * 0.58),
-            ["ומשפר זרימת דם", "לקרקפת"],
-            size=44, fill=OFF, opacity=o2, line_gap=12, align="center",
+            ["שטיפה לבד", "לא מעירה זקיקים"],
+            size=42, fill=OFF, opacity=o2, line_gap=12, align="center",
         )
     elif t < S3:
         o1 = beat_op(t, S2, S3, 0.36)
@@ -662,18 +679,19 @@ def frame_at(
         sc = pop(min(1.0, (t - S2) / 0.38))
         draw_lines(
             canvas, int(H * 0.34),
-            ["ברגע שהזקיק מת סופית"],
+            [rtl_end("ברגע שהזקיק מת סופית,")],
             size=42, fill=RED, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.44),
-            ["אין דרך חזרה"],
+            [rtl_end("אין דרך חזרה.")],
             size=58, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
             canvas, int(H * 0.60),
             ["כל חודש של דחייה", "סוגר עוד דלת"],
             size=44, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            backdrop=True,
         )
     elif t < S4:
         o1 = beat_op(t, S3, S4, 0.36)
@@ -683,6 +701,7 @@ def frame_at(
             canvas, int(H * 0.36),
             [CLIFF],
             size=36, fill=GOLD, opacity=o1, scale=sc, line_gap=10, serif=True, align="center",
+            backdrop=True,
         )
         draw_lines(
             canvas, int(H * 0.50),
@@ -695,22 +714,25 @@ def frame_at(
         o2 = beat_op(t, S4 + 0.55, DUR, 0.28)
         sc = pop(min(1.0, (t - S4) / 0.32))
         draw_lines(
-            canvas, int(H * 0.32),
+            canvas, int(H * 0.30),
             [rtl_end("איפה זה תופס אותך?")],
             size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.44),
-            ["1 מפרצים   2 זקן   3 נשירה"],
-            size=38, fill=GOLD, opacity=o1, line_gap=10, align="center",
+            canvas, int(H * 0.42),
+            ["1 מפרצים", "2 זקן", "3 נשירה"],
+            size=38, fill=GOLD, opacity=o1, line_gap=12, align="center",
+            backdrop=True,
         )
         draw_lines(
-            canvas, int(H * 0.62),
+            canvas, int(H * 0.64),
             EP2_END,
             size=36, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            backdrop=True,
         )
 
-    if t >= S3:
+    # Logo only mid-end — hide in final ~3s (poll/CTA)
+    if S3 <= t < S4:
         canvas = logo_mark(canvas, logo, opacity=min(0.36, (t - S3) / 0.8 * 0.36))
 
     return canvas
@@ -818,11 +840,13 @@ def make_cover_still(
         canvas, int(H * 0.46),
         ["אחרי שנה"],
         size=40, fill=GOLD, opacity=1.0, line_gap=10,
+        backdrop=True,
     )
     draw_lines(
         canvas, int(H * 0.58),
         ["ככה זה נראה כשמחכים"],
         size=40, fill=AMBER, opacity=1.0, line_gap=10,
+        backdrop=True,
     )
     return canvas
 
