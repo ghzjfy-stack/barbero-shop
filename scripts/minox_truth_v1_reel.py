@@ -45,9 +45,6 @@ S4 = 12.2  # final ~2.8s punch
 # Stable RTL percent: LRI…PDI keeps 80% as an LTR island (no %80 / inverted dash).
 PCT80 = "\u206880%\u2069"  # LRI + 80% + PDI
 RLM = "\u200f"
-MAQAF = "\u05be"  # Hebrew ־
-L80 = f"ל{PCT80}"  # ל80% (poll/teaser)
-L80_MAQAF = f"ל{MAQAF}{PCT80}"  # ל־80% (cliff line)
 
 
 def rtl_end(text: str) -> str:
@@ -59,10 +56,9 @@ def rtl_end(text: str) -> str:
     return text
 
 
-# Clean story copy — cliff without "בפרק 2" prefix at ~10.5s
-CLIFF = f"הטעות שגורמת {L80_MAQAF} להפסיק"
+# Clear story: one idea per beat. Soft Ep.2 tease only at the end.
 EP2_END = [
-    f"בפרק 2 נחשוף את הטעות של {PCT80}",
+    f"בפרק 2: למה {PCT80} מפסיקים מוקדם",
 ]
 
 
@@ -661,56 +657,58 @@ def frame_at(
             backdrop=True,
         )
     elif t < S2:
-        # Fade out before the cut — no abrupt sub-second drop
-        o1 = beat_op(t, S1 + 0.05, S2 - 0.15, 0.52)
-        o2 = beat_op(t, S1 + 0.75, S2 - 0.15, 0.48)
+        # ONE idea: minox only saves living follicles
+        o1 = beat_op(t, S1 + 0.05, S2 - 0.18, 0.52)
+        o2 = beat_op(t, S1 + 0.95, S2 - 0.18, 0.48)
         sc = pop(min(1.0, (t - S1) / 0.4))
         draw_lines(
             canvas, int(H * 0.34),
-            ["מינוקסידיל מעיר רק", "זקיקים שעוד חיים"],
-            size=50, fill=WHITE, opacity=o1, scale=sc, line_gap=14, align="center",
+            ["מינוקס מציל רק", "זקיקים שעוד חיים"],
+            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=14, align="center",
         )
         draw_lines(
             canvas, int(H * 0.58),
-            ["זקיק מת", "כבר לא מגיב"],
-            size=44, fill=OFF, opacity=o2, line_gap=12, align="center",
+            ["זקיק שמת — כבר אבוד"],
+            size=46, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            backdrop=True,
         )
     elif t < S3:
-        o1 = beat_op(t, S2 + 0.05, S3 - 0.15, 0.52)
-        o2 = beat_op(t, S2 + 0.75, S3 - 0.15, 0.48)
+        # ONE idea: waiting costs follicles — max 2 lines on screen
+        o1 = beat_op(t, S2 + 0.05, S3 - 0.18, 0.52)
+        o2 = beat_op(t, S2 + 0.90, S3 - 0.18, 0.48)
         sc = pop(min(1.0, (t - S2) / 0.4))
         draw_lines(
-            canvas, int(H * 0.34),
-            [rtl_end("ברגע שהזקיק מת סופית,")],
-            size=42, fill=RED, opacity=o1, scale=sc, line_gap=10, align="center",
+            canvas, int(H * 0.36),
+            [rtl_end("כל חודש של המתנה")],
+            size=48, fill=RED, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.44),
-            [rtl_end("אין דרך חזרה.")],
-            size=58, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
+            canvas, int(H * 0.48),
+            ["= פחות זקיקים להציל"],
+            size=52, fill=WHITE, opacity=o1, scale=sc, line_gap=10, align="center",
         )
         draw_lines(
-            canvas, int(H * 0.60),
-            ["כל חודש של דחייה", "סוגר עוד דלת"],
-            size=44, fill=AMBER, opacity=o2, line_gap=12, align="center",
+            canvas, int(H * 0.64),
+            [rtl_end("לכן לא מחכים.")],
+            size=46, fill=AMBER, opacity=o2, line_gap=12, align="center",
             backdrop=True,
         )
     elif t < S4:
+        # Product: clear action, no cryptic 80% cliff mid-reel
         o1 = beat_op(t, S3 + 0.06, S4 - 0.12, 0.5)
-        o2 = beat_op(t, S3 + 0.65, S4 - 0.12, 0.48)
+        o2 = beat_op(t, S3 + 0.70, S4 - 0.12, 0.48)
         sc = pop(min(1.0, (t - S3) / 0.4))
         draw_lines(
             canvas, int(H * 0.36),
-            [CLIFF],
-            size=36, fill=GOLD, opacity=o1, scale=sc, line_gap=10, serif=True, align="center",
+            ["מתחילים עכשיו"],
+            size=56, fill=GOLD, opacity=o1, scale=sc, line_gap=10, align="center",
             backdrop=True,
         )
         draw_lines(
             canvas, int(H * 0.50),
-            ["דווקא רגע לפני", "שהתוצאות מתחילות"],
-            size=46, fill=WHITE, opacity=o2, line_gap=12, align="center",
+            ["לפני שיהיה מאוחר"],
+            size=48, fill=WHITE, opacity=o2, line_gap=12, align="center",
         )
-        # Soft brand whisper only on product beat — no URL clutter
         draw_lines(
             canvas, int(H * 0.72),
             ["MinoxShop"],
@@ -718,7 +716,7 @@ def frame_at(
             backdrop=True,
         )
     else:
-        # Final: ask+poll first, then Ep.2 alone — max 2 blocks at once
+        # Final: poll, then soft Ep.2 tease — never mid-story cliff
         o_ask = beat_op(t, S4, S4 + 1.85, 0.42)
         o_poll = beat_op(t, S4 + 0.22, S4 + 1.85, 0.42)
         o_ep2 = beat_op(t, S4 + 1.75, DUR, 0.4)
