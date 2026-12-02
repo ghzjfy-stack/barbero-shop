@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!feeds/).*)",
+      "source": "/((?!feeds/|social/).*)",
       "destination": "/index.html"
     }
   ],
@@ -13,6 +13,19 @@
           "key": "Content-Type",
           "value": "text/tab-separated-values; charset=utf-8"
         },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/social/(.*)",
+      "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=300"
