@@ -295,8 +295,7 @@ def build() -> Path:
     clipper = Image.open(ASSETS / "clipper_crown.jpg").convert("RGB")
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     dollop = knock_white(Image.open(ASSETS / "foam_dollop.png").convert("RGBA"))
-    logo = knock_white(Image.open(ASSETS / "main-logo.png").convert("RGBA"), thresh=245.0)
-    logo_big = fit_contain(logo, 520, 520)
+    # Brand beat is type-only (logo PNG has a white plate — looks cheap on Shorts)
 
     for i in range(N):
         t = i / FPS
@@ -356,31 +355,20 @@ def build() -> Path:
         elif t < 7.70:
             frame = Image.new("RGBA", (W, H), (*BRAND_BG, 255))
 
-        # ——— 7.70–9.40 MinoxShop brand beat (NO Member's Mark cans) ———
+        # ——— 7.70–9.40 MinoxShop brand beat (NO Member's Mark, NO logo plate) ———
         elif t < 9.40:
             frame = Image.new("RGBA", (W, H), (*BRAND_BG, 255))
-            # soft glow behind logo
             glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             gd = ImageDraw.Draw(glow)
-            gd.ellipse((W // 2 - 280, 620, W // 2 + 280, 1180), fill=(40, 70, 110, 70))
-            glow = glow.filter(ImageFilter.GaussianBlur(48))
+            gd.ellipse((W // 2 - 320, 700, W // 2 + 320, 1180), fill=(40, 70, 110, 55))
+            glow = glow.filter(ImageFilter.GaussianBlur(56))
             frame = Image.alpha_composite(frame, glow)
-
-            u = min(1.0, (t - 7.70) / 0.25)
-            s = 0.82 + 0.18 * ease_out(u)
-            lw = max(1, int(logo_big.width * s))
-            lh = max(1, int(logo_big.height * s))
-            logo_f = logo_big.resize((lw, lh), Image.Resampling.LANCZOS)
-            lx = (W - lw) // 2
-            ly = 720 - lh // 2
-            frame.alpha_composite(logo_f, (lx, ly))
-
-            if t >= 8.20:
-                slam = slam_progress(t, 8.20, 0.10)
-                giant_type(frame, ["MinoxShop"], size=92, y=1180, slam=max(0.01, slam))
-            if t >= 8.55:
-                slam = slam_progress(t, 8.55, 0.10)
-                giant_type(frame, ["מקורי מארה״ב"], size=100, y=1320, slam=max(0.01, slam))
+            if t >= 7.85:
+                slam = slam_progress(t, 7.85, 0.10)
+                giant_type(frame, ["MinoxShop"], size=120, y=860, slam=max(0.01, slam))
+            if t >= 8.35:
+                slam = slam_progress(t, 8.35, 0.10)
+                giant_type(frame, ["מקורי מארה״ב"], size=110, y=1040, slam=max(0.01, slam))
 
         elif t < 9.50:
             # one frame skin flash
