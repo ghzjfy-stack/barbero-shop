@@ -3,3 +3,6 @@ dist
 .DS_Store
 *.local
 .vercel
+reels/**/out/
+scripts/__pycache__/
+**/__pycache__/
