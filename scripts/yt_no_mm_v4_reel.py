@@ -295,7 +295,7 @@ def build() -> Path:
     clipper = Image.open(ASSETS / "clipper_crown.jpg").convert("RGB")
     scalp = Image.open(ASSETS / "scalp.jpg").convert("RGB")
     dollop = knock_white(Image.open(ASSETS / "foam_dollop.png").convert("RGBA"))
-    logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
+    logo = knock_white(Image.open(ASSETS / "main-logo.png").convert("RGBA"), thresh=245.0)
     logo_big = fit_contain(logo, 520, 520)
 
     for i in range(N):
