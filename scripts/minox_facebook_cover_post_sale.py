@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""MinoxShop Facebook cover — post-sale evergreen (no November/BF).
+"""MinoxShop Facebook cover — post-sale evergreen, mobile-safe.
 
-1640×624 (FB retina cover). Brand-first, product on the right, navy atmosphere.
+1640×624. Content stays in the upper/center band; bottom-center left clear
+for the profile avatar that Facebook overlays on mobile.
 """
 
 from __future__ import annotations
@@ -48,23 +49,24 @@ def gradient_bg() -> Image.Image:
         t = y / max(1, H - 1)
         for c in range(3):
             arr[y, :, c] = NAVY[c] * (1 - t) + NAVY2[c] * t
-    # soft left spotlight
     yy, xx = np.mgrid[0:H, 0:W]
-    spot = np.exp(-((xx - W * 0.28) ** 2) / (2 * (W * 0.35) ** 2) - ((yy - H * 0.45) ** 2) / (2 * (H * 0.55) ** 2))
+    # Center-top spotlight (safe zone), not far left
+    spot = np.exp(
+        -((xx - W * 0.50) ** 2) / (2 * (W * 0.32) ** 2)
+        - ((yy - H * 0.32) ** 2) / (2 * (H * 0.40) ** 2)
+    )
     for c in range(3):
-        arr[:, :, c] += spot * (18 if c == 2 else 12)
-    # subtle hex-ish grain via noise
+        arr[:, :, c] += spot * (16 if c == 2 else 11)
     rng = np.random.default_rng(42)
-    noise = rng.normal(0, 3.2, (H, W, 1)).astype(np.float32)
+    noise = rng.normal(0, 3.0, (H, W, 1)).astype(np.float32)
     arr = np.clip(arr + noise, 0, 255)
     im = Image.fromarray(arr.astype(np.uint8), "RGB")
-    # vignette
     vig = Image.new("L", (W, H), 0)
     vd = ImageDraw.Draw(vig)
-    for i in range(140):
-        a = int(160 * (i / 140) ** 1.4)
+    for i in range(120):
+        a = int(150 * (i / 120) ** 1.35)
         vd.rectangle([i, i, W - 1 - i, H - 1 - i], outline=a)
-    vig = vig.filter(ImageFilter.GaussianBlur(28))
+    vig = vig.filter(ImageFilter.GaussianBlur(26))
     base = im.convert("RGBA")
     dark = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     dark.putalpha(vig)
@@ -72,38 +74,41 @@ def gradient_bg() -> Image.Image:
 
 
 def place_products(canvas: Image.Image) -> None:
+    """Two-can crop, upper-right of safe zone — inset from edges, above avatar."""
     cans = Image.open(ASSETS / "members-mark-foam-4cans_cut.png").convert("RGBA")
-    # Fit into right safe area
-    target_h = int(H * 0.92)
+    # Keep right half of the 4-pack (≈2 cans) so it fits mobile crop
+    cw, ch = cans.size
+    cans = cans.crop((int(cw * 0.42), 0, cw, ch))
+    target_h = int(H * 0.70)
     scale = target_h / cans.height
     nw, nh = int(cans.width * scale), int(cans.height * scale)
     cans = cans.resize((nw, nh), Image.Resampling.LANCZOS)
-    # soft shadow
+
+    # Place in upper-right safe band (avoid far edge + bottom avatar)
+    x = int(W * 0.58)
+    y = int(H * 0.06)
+    # clamp so we don't spill past ~88% width
+    if x + nw > int(W * 0.90):
+        x = int(W * 0.90) - nw
+
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sh = cans.split()[-1].point(lambda a: int(a * 0.45))
-    sh = sh.filter(ImageFilter.GaussianBlur(18))
-    sx = W - nw - 36 + 10
-    sy = (H - nh) // 2 + 18
-    shadow.paste((0, 0, 0, 255), (sx, sy), sh)
+    sh = cans.split()[-1].point(lambda a: int(a * 0.40))
+    sh = sh.filter(ImageFilter.GaussianBlur(14))
+    shadow.paste((0, 0, 0, 255), (x + 8, y + 12), sh)
+
     base = canvas.convert("RGBA")
     base = Image.alpha_composite(base, shadow)
-    x = W - nw - 48
-    y = (H - nh) // 2 + 8
     base.alpha_composite(cans, (x, y))
     canvas.paste(base.convert("RGB"))
 
 
-def draw_centered_line(draw, y, text, fnt, fill, *, x_center: float = 0.30) -> None:
-    tw, th = measure(text, fnt)
-    x = int(W * x_center - tw / 2)
-    # soft dark plate for readability
-    pad_x, pad_y = 18, 10
+def plate(draw: ImageDraw.ImageDraw, x: int, y: int, tw: int, th: int) -> None:
+    pad_x, pad_y = 18, 9
     draw.rounded_rectangle(
         [x - pad_x, y - pad_y, x + tw + pad_x, y + th + pad_y],
-        radius=14,
-        fill=(6, 12, 26, 150),
+        radius=12,
+        fill=(6, 12, 26, 155),
     )
-    draw.text((x, y), text, font=fnt, fill=fill)
 
 
 def build() -> Path:
@@ -112,68 +117,55 @@ def build() -> Path:
     ART.mkdir(parents=True, exist_ok=True)
 
     canvas = gradient_bg().convert("RGBA")
-    # gold hairline accent under brand zone
-    accent = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ad = ImageDraw.Draw(accent)
-    ad.rectangle([int(W * 0.08), int(H * 0.58), int(W * 0.42), int(H * 0.58) + 2], fill=(*GOLD, 180))
-    canvas = Image.alpha_composite(canvas, accent)
-
-    # products first so text sits cleanly if overlap
     rgb = canvas.convert("RGB")
     place_products(rgb)
     canvas = rgb.convert("RGBA")
     draw = ImageDraw.Draw(canvas, "RGBA")
 
-    # Logo
+    # —— Text block in upper-center-left safe zone (not edge) ——
+    # Safe horizontal roughly 18%–55%; vertical top ~8%–48%
+    block_left = int(W * 0.18)
+
     logo = Image.open(ASSETS / "main-logo.png").convert("RGBA")
-    logo_h = 78
+    logo_h = 64
     logo = logo.resize((int(logo.width * logo_h / logo.height), logo_h), Image.Resampling.LANCZOS)
-    lx = int(W * 0.08)
-    ly = int(H * 0.14)
+    lx, ly = block_left, int(H * 0.07)
     canvas.alpha_composite(logo, (lx, ly))
 
-    # Brand wordmark (EN) — hero signal
-    f_brand = font(FONT_EN_B, 64)
+    f_brand = font(FONT_EN_B, 56)
     brand = "MinoxShop"
-    bx = lx
-    by = ly + logo_h + 18
-    # no plate — gold direct on navy
-    draw.text((bx + 2, by + 2), brand, font=f_brand, fill=(0, 0, 0, 120))
+    bx, by = lx, ly + logo_h + 10
+    draw.text((bx + 2, by + 2), brand, font=f_brand, fill=(0, 0, 0, 110))
     draw.text((bx, by), brand, font=f_brand, fill=GOLD)
 
-    # Hebrew lines — evergreen, no sale
-    f_he1 = font(FONT_HE_B, 40)
-    f_he2 = font(FONT_HE, 30)
+    # gold rule under brand
+    tw_b, _ = measure(brand, f_brand)
+    rule_y = by + 64
+    draw.rectangle([bx, rule_y, bx + min(tw_b, int(W * 0.28)), rule_y + 2], fill=(*GOLD, 190))
+
+    f_he1 = font(FONT_HE_B, 36)
+    f_he2 = font(FONT_HE, 28)
+    f_sep = font(FONT_EN_B, 26)
+
     line1 = rtl("מינוקסידיל מקורי מארה״ב")
-    # Noto Sans Hebrew tofu's U+00B7 middot — split + draw separator in Arimo
     left2 = rtl("משלוח עד הבית")
     right2 = rtl("לגברים ולנשים")
-    y1 = by + 78
+    sep = "  |  "
+
     tw1, th1 = measure(line1, f_he1)
     tw_l2, th_l2 = measure(left2, f_he2)
     tw_r2, th_r2 = measure(right2, f_he2)
-    f_sep = font(FONT_EN_B, 28)
-    sep = "  |  "
     tw_sep, th_sep = measure(sep, f_sep)
-    tw2 = tw_l2 + tw_sep + tw_r2
+    tw2 = tw_r2 + tw_sep + tw_l2
     th2 = max(th_l2, th_r2, th_sep)
 
-    pad_x, pad_y = 16, 8
-    draw.rounded_rectangle(
-        [bx - 8, y1 - pad_y, bx + tw1 + pad_x, y1 + th1 + pad_y],
-        radius=12,
-        fill=(6, 12, 26, 140),
-    )
+    y1 = rule_y + 18
+    plate(draw, bx, y1, tw1, th1)
     draw.text((bx, y1), line1, font=f_he1, fill=IVORY)
 
-    y2 = y1 + th1 + 22
-    draw.rounded_rectangle(
-        [bx - 8, y2 - pad_y, bx + tw2 + pad_x, y2 + th2 + pad_y],
-        radius=12,
-        fill=(6, 12, 26, 140),
-    )
-    # RTL read order (right→left): משלוח עד הבית | לגברים ולנשים
-    # So LTR paint order: לגברים ולנשים | משלוח עד הבית
+    y2 = y1 + th1 + 18
+    plate(draw, bx, y2, tw2, th2)
+    # LTR paint for RTL read: לגברים | משלוח
     x = bx
     draw.text((x, y2), right2, font=f_he2, fill=MUTED)
     x += tw_r2
@@ -183,15 +175,27 @@ def build() -> Path:
     draw.text((x, y2), left2, font=f_he2, fill=MUTED)
 
     out = canvas.convert("RGB")
-    out = ImageEnhance.Contrast(out).enhance(1.06)
-    out = ImageEnhance.Color(out).enhance(1.05)
+    out = ImageEnhance.Contrast(out).enhance(1.05)
+    out = ImageEnhance.Color(out).enhance(1.04)
+
+    # QA overlays (saved separately): mobile crop + avatar hole
+    qa = out.copy()
+    q = ImageDraw.Draw(qa, "RGBA")
+    # approx mobile visible band
+    q.rectangle([int(W * 0.12), 0, int(W * 0.88), H], outline=(0, 255, 120, 180), width=3)
+    # avatar overlap zone (center-bottom)
+    ax, ay, ar = W // 2, int(H * 0.92), int(H * 0.38)
+    q.ellipse([ax - ar, ay - ar, ax + ar, ay + ar], outline=(255, 80, 80, 200), width=3)
 
     path = OUT_DIR / "minoxshop-facebook-cover.jpg"
     path_social = SOCIAL / "minoxshop-facebook-cover.jpg"
     path_dl = ART / "DOWNLOAD_minoxshop_facebook_cover.jpg"
+    path_qa = ART / "fb_cover_mobile_safe_guide.jpg"
     for p in (path, path_social, path_dl):
         out.save(p, quality=93, optimize=True)
         print("wrote", p, out.size)
+    qa.save(path_qa, quality=90)
+    print("wrote", path_qa)
     return path
 
 

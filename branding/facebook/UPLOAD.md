@@ -19,3 +19,6 @@ https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fb-cover-post
 - MinoxShop
 - מינוקסידיל מקורי מארה״ב
 - משלוח עד הבית · לגברים ולנשים
+
+## מובייל
+העיצוב מותאם ל־safe zone: מלל למעלה־מרכז, מוצר למעלה־ימין, מרכז־תחתון ריק לאווטאר.
