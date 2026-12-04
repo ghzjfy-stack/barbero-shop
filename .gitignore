@@ -3,3 +3,22 @@ dist
 .DS_Store
 *.local
 .vercel
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Reel / render outputs (local only — do not push)
+reels/**/out/
+**/out/*.mp4
+**/out/*.mov
+**/out/*.wav
+**/out/*.jpg
+**/out/*.png
+**/out/*.webp
+**/out/*.zip
+
+# Agent / local scratch
+*.pyc
+.pytest_cache/
