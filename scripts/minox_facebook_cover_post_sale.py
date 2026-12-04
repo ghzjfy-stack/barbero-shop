@@ -145,22 +145,42 @@ def build() -> Path:
     f_he1 = font(FONT_HE_B, 40)
     f_he2 = font(FONT_HE, 30)
     line1 = rtl("מינוקסידיל מקורי מארה״ב")
-    line2 = rtl("משלוח עד הבית · לגברים ולנשים")
+    # Noto Sans Hebrew tofu's U+00B7 middot — split + draw separator in Arimo
+    left2 = rtl("משלוח עד הבית")
+    right2 = rtl("לגברים ולנשים")
     y1 = by + 78
-    # draw with local plates
     tw1, th1 = measure(line1, f_he1)
-    tw2, th2 = measure(line2, f_he2)
-    for text, fnt, y, tw, th, fill in (
-        (line1, f_he1, y1, tw1, th1, IVORY),
-        (line2, f_he2, y1 + th1 + 22, tw2, th2, MUTED),
-    ):
-        pad_x, pad_y = 16, 8
-        draw.rounded_rectangle(
-            [bx - 8, y - pad_y, bx + tw + pad_x, y + th + pad_y],
-            radius=12,
-            fill=(6, 12, 26, 140),
-        )
-        draw.text((bx, y), text, font=fnt, fill=fill)
+    tw_l2, th_l2 = measure(left2, f_he2)
+    tw_r2, th_r2 = measure(right2, f_he2)
+    f_sep = font(FONT_EN_B, 28)
+    sep = "  |  "
+    tw_sep, th_sep = measure(sep, f_sep)
+    tw2 = tw_l2 + tw_sep + tw_r2
+    th2 = max(th_l2, th_r2, th_sep)
+
+    pad_x, pad_y = 16, 8
+    draw.rounded_rectangle(
+        [bx - 8, y1 - pad_y, bx + tw1 + pad_x, y1 + th1 + pad_y],
+        radius=12,
+        fill=(6, 12, 26, 140),
+    )
+    draw.text((bx, y1), line1, font=f_he1, fill=IVORY)
+
+    y2 = y1 + th1 + 22
+    draw.rounded_rectangle(
+        [bx - 8, y2 - pad_y, bx + tw2 + pad_x, y2 + th2 + pad_y],
+        radius=12,
+        fill=(6, 12, 26, 140),
+    )
+    # RTL read order (right→left): משלוח עד הבית | לגברים ולנשים
+    # So LTR paint order: לגברים ולנשים | משלוח עד הבית
+    x = bx
+    draw.text((x, y2), right2, font=f_he2, fill=MUTED)
+    x += tw_r2
+    sy = y2 + max(0, (th2 - th_sep) // 2)
+    draw.text((x, sy), sep, font=f_sep, fill=GOLD)
+    x += tw_sep
+    draw.text((x, y2), left2, font=f_he2, fill=MUTED)
 
     out = canvas.convert("RGB")
     out = ImageEnhance.Contrast(out).enhance(1.06)
