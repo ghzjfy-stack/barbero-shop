@@ -1,0 +1,608 @@
+#!/usr/bin/env python3
+"""YouTube Shorts v6 — «קצף על הראש».
+
+One continuous story (no album cuts):
+  foam on black → melts into scalp → fills over weeks.
+Unisex. No clipper. No Member's Mark. No lifestyle stock openers.
+~14.0s · 1080×1920 · 30fps
+"""
+
+from __future__ import annotations
+
+import math
+import subprocess
+import wave
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
+
+W, H, FPS, DUR = 1080, 1920, 30, 14.0
+N = int(round(FPS * DUR))
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "reels" / "yt-foam-weeks-v6"
+ASSETS = OUT / "assets"
+FRAMES = OUT / "out" / "frames"
+ART = Path("/opt/cursor/artifacts")
+
+SANS = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
+SERIF = "/usr/share/fonts/truetype/noto/NotoSerifHebrew-Bold.ttf"
+
+BONE = (248, 244, 236)
+GOLD = (232, 198, 120)
+INK = (18, 14, 12)
+BLACK = (6, 5, 5)
+
+# Beats — one continuous thread (no album cuts)
+FOAM_END = 1.90          # dollop on black (they liked this)
+LAND_END = 2.55          # foam lands on thinning crown
+MELT_END = 4.40          # absorbs / applied ritual
+WEEKS_END = 11.10        # before → denser over weeks
+# 11.10→14.0 dense hold + soft ask
+
+MELT_DUR = MELT_END - LAND_END
+APPLY_HOLD = 5.15        # brief beauty hold on applied foam photo
+
+
+def font(size: int, *, serif: bool = False) -> ImageFont.FreeTypeFont:
+    path = SERIF if serif and Path(SERIF).exists() else SANS
+    try:
+        return ImageFont.truetype(path, size)
+    except OSError:
+        return ImageFont.truetype(SANS, size)
+
+
+def ease_out(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return 1 - (1 - t) ** 3
+
+
+def ease_in(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return t * t
+
+
+def ease_in_out(t: float) -> float:
+    t = max(0.0, min(1.0, t))
+    return 3 * t * t - 2 * t * t * t
+
+
+def measure(text: str, fnt: ImageFont.ImageFont) -> tuple[int, int, tuple]:
+    bb = fnt.getbbox(text)
+    return bb[2] - bb[0], bb[3] - bb[1], bb
+
+
+def cover_window(im: Image.Image, *, zoom: float, focus_x: float, focus_y: float) -> Image.Image:
+    zoom = max(1.0, zoom)
+    scale = max(W / im.width, H / im.height) * zoom
+    nw, nh = max(W + 2, int(im.width * scale)), max(H + 2, int(im.height * scale))
+    r = im.resize((nw, nh), Image.Resampling.LANCZOS)
+    max_x, max_y = nw - W, nh - H
+    x = int(max(0, min(max_x, max_x * focus_x)))
+    y = int(max(0, min(max_y, max_y * focus_y)))
+    return r.crop((x, y, x + W, y + H))
+
+
+def live_cam(im, t, t0, t1, *, z0, z1, fx0, fx1, fy0, fy1) -> Image.Image:
+    span = max(0.001, t1 - t0)
+    local = max(0.0, t - t0)
+    u = ease_in_out(max(0.0, min(1.0, local / span)))
+    breath = 0.01 * math.sin(local * 1.55)
+    zoom = z0 + (z1 - z0) * u + breath
+    fx = fx0 + (fx1 - fx0) * u + 0.012 * math.sin(local * 1.15)
+    fy = fy0 + (fy1 - fy0) * u + 0.01 * math.cos(local * 1.05)
+    return cover_window(
+        im,
+        zoom=max(1.05, zoom),
+        focus_x=max(0.05, min(0.95, fx)),
+        focus_y=max(0.05, min(0.95, fy)),
+    )
+
+
+def grade(im: Image.Image, contrast=1.18, bright=0.92, color=0.96) -> Image.Image:
+    im = ImageEnhance.Contrast(im).enhance(contrast)
+    im = ImageEnhance.Brightness(im).enhance(bright)
+    im = ImageEnhance.Color(im).enhance(color)
+    return im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=135, threshold=2))
+
+
+def cinematic_wash(im: Image.Image, strength: float = 1.0) -> Image.Image:
+    base = im.convert("RGBA")
+    wash = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(wash)
+    for i in range(160):
+        d.line([(0, i), (W, i)], fill=(0, 0, 0, int(115 * strength * (1 - i / 160))))
+    for i in range(300):
+        d.line([(0, H - 300 + i), (W, H - 300 + i)], fill=(0, 0, 0, int(150 * strength * (i / 300))))
+    return Image.alpha_composite(base, wash).convert("RGB")
+
+
+def soft_grain(im: Image.Image, seed: int, amount: float = 0.28) -> Image.Image:
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(0, 5.0 * amount, (H, W, 1)).astype(np.float32)
+    arr = np.asarray(im.convert("RGB")).astype(np.float32)
+    return Image.fromarray(np.clip(arr + noise, 0, 255).astype(np.uint8), "RGB")
+
+
+def punch_white(im: Image.Image, thresh: int = 232) -> Image.Image:
+    rgba = im.convert("RGBA")
+    arr = np.asarray(rgba).copy()
+    h, w = arr.shape[:2]
+    rgb = arr[:, :, :3].astype(np.int16)
+    is_white = (rgb.min(axis=2) >= thresh) & ((rgb.max(axis=2) - rgb.min(axis=2)) <= 18)
+    visited = np.zeros((h, w), dtype=bool)
+    q: deque[tuple[int, int]] = deque()
+    for y, x in ((0, 0), (0, w - 1), (h - 1, 0), (h - 1, w - 1), (0, w // 2), (h - 1, w // 2)):
+        if is_white[y, x]:
+            q.append((y, x))
+            visited[y, x] = True
+    while q:
+        y, x = q.popleft()
+        for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+            if 0 <= ny < h and 0 <= nx < w and not visited[ny, nx] and is_white[ny, nx]:
+                visited[ny, nx] = True
+                q.append((ny, nx))
+    mask = Image.fromarray((visited.astype(np.uint8) * 255), "L").filter(ImageFilter.MaxFilter(5))
+    mask = mask.filter(ImageFilter.GaussianBlur(1.3))
+    m = np.asarray(mask).astype(np.float32) / 255.0
+    arr[:, :, 3] = (arr[:, :, 3].astype(np.float32) * (1.0 - m)).astype(np.uint8)
+    return Image.fromarray(arr, "RGBA")
+
+
+def prep_plates(before_raw: Image.Image, after_raw: Image.Image) -> tuple[Image.Image, Image.Image]:
+    before = before_raw.convert("RGB").filter(ImageFilter.GaussianBlur(0.4))
+    after = after_raw.convert("RGB").filter(ImageFilter.GaussianBlur(0.4))
+    before = before.filter(ImageFilter.UnsharpMask(radius=1.5, percent=150, threshold=2))
+    after = after.filter(ImageFilter.UnsharpMask(radius=1.5, percent=160, threshold=2))
+    before = ImageEnhance.Contrast(before).enhance(1.16)
+    before = ImageEnhance.Brightness(before).enhance(0.95)
+    before = ImageEnhance.Color(before).enhance(0.9)
+    after = ImageEnhance.Contrast(after).enhance(1.26)
+    after = ImageEnhance.Brightness(after).enhance(0.93)
+    after = ImageEnhance.Color(after).enhance(1.06)
+    return before, after
+
+
+def foam_layer(foam_tex: Image.Image, underlay: Image.Image, *, melt: float, land: float = 1.0) -> Image.Image:
+    melt = max(0.0, min(1.0, melt))
+    land = max(0.0, min(1.0, land))
+    m = ease_in_out(melt)
+    ft = foam_tex.convert("RGBA")
+
+    tw = int(W * (0.48 + 0.12 * m))
+    aspect = (ft.height / max(1, ft.width)) * (1.0 - 0.78 * m)
+    fh = max(8, int(tw * aspect))
+    f = ft.resize((tw, fh), Image.Resampling.LANCZOS)
+
+    if m > 0.08:
+        blur = 0.35 + 5.0 * ((m - 0.08) / 0.92) ** 1.15
+        f = f.filter(ImageFilter.GaussianBlur(blur))
+
+    fa = np.asarray(f).astype(np.float32)
+    opacity = land * (0.98 * (1.0 - ease_in(m) * 0.55) * (1.0 - ease_in(max(0.0, (m - 0.55) / 0.45)) * 0.92))
+
+    ox = (W - tw) // 2
+    oy = int(H * 0.30) + int(70 * m) - int(12 * (1 - land))
+
+    u = underlay.convert("RGB")
+    crop = np.asarray(u.crop((ox, oy, ox + tw, oy + fh))).astype(np.float32)
+    hair = crop.mean(axis=2)
+    if m < 0.18:
+        nest = np.ones_like(hair, dtype=np.float32)
+    else:
+        nest_u = ease_in_out((m - 0.18) / 0.82)
+        nest = np.clip((hair - 28) / 105.0, 0.42, 1.0) ** (0.35 + 1.05 * nest_u)
+
+    yy, xx = np.mgrid[0:fh, 0:tw]
+    if m < 0.12:
+        fall = np.ones((fh, tw), dtype=np.float32)
+    else:
+        fall = np.clip(
+            1.1 - np.sqrt(((xx - tw * 0.5) / (tw * 0.52)) ** 2 + ((yy - fh * 0.55) / (max(1, fh) * 0.6)) ** 2),
+            0,
+            1,
+        ) ** (0.85 + 1.15 * m)
+    fa[:, :, 3] = np.clip(fa[:, :, 3] * fall * opacity * nest, 0, 255)
+
+    if m > 0.2:
+        wet = ease_in_out((m - 0.2) / 0.8)
+        wet_c = np.array([205, 212, 220], np.float32)
+        fa[:, :, :3] = fa[:, :, :3] * (1 - 0.38 * wet) + wet_c * (0.38 * wet)
+
+    f = Image.fromarray(fa.astype(np.uint8), "RGBA")
+    if land < 0.99:
+        pop = 0.48 + 0.52 * ease_out(land)
+        f = f.resize((max(1, int(f.width * pop)), max(1, int(f.height * pop))), Image.Resampling.LANCZOS)
+        ox = (W - f.width) // 2
+        oy = int(H * 0.30) + int(70 * m) - int(12 * (1 - land))
+
+    feather = 1.1 + 3.8 * m
+    edge = f.split()[-1].filter(ImageFilter.GaussianBlur(feather))
+    f.putalpha(edge)
+
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(shade)
+    d.ellipse(
+        [ox + 20, oy + f.height - 14, ox + f.width - 20, oy + f.height + 8],
+        fill=(28, 16, 10, int(36 * (1 - 0.85 * m) * land)),
+    )
+    shade = shade.filter(ImageFilter.GaussianBlur(20))
+
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    canvas.alpha_composite(shade)
+    canvas.alpha_composite(f, (ox, oy))
+    return canvas
+
+
+def wet_sheen(base: Image.Image, melt: float) -> Image.Image:
+    if melt < 0.12:
+        return base
+    strength = min(1.0, ease_in_out((melt - 0.12) / 0.6)) * 0.72
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    cx, cy = int(W * 0.5), int(H * 0.37)
+    for i, a in enumerate((62, 34, 14)):
+        rx, ry = 125 + i * 42, 74 + i * 28
+        d.ellipse([cx - rx, cy - ry, cx + rx, cy + ry], fill=(16, 24, 34, int(a * strength)))
+    d.ellipse([cx - 38, cy - 34, cx + 50, cy + 6], fill=(255, 255, 255, int(22 * strength)))
+    layer = layer.filter(ImageFilter.GaussianBlur(24))
+    return Image.alpha_composite(base.convert("RGBA"), layer).convert("RGB")
+
+
+def black_field() -> Image.Image:
+    arr = np.zeros((H, W, 3), dtype=np.float32)
+    arr[:] = BLACK
+    yy, xx = np.mgrid[0:H, 0:W]
+    r = np.sqrt(((xx - W * 0.5) / (W * 0.42)) ** 2 + ((yy - H * 0.48) / (H * 0.28)) ** 2)
+    spot = (np.clip(1.05 - r, 0, 1)[..., None] ** 1.6)
+    arr = arr + np.array((28, 24, 22), np.float32) * spot
+    return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
+
+
+def foam_hero(dollop: Image.Image, t: float) -> Image.Image:
+    """Premium foam on black — the beat they said is fine."""
+    bg = black_field().convert("RGBA")
+    dlp = punch_white(dollop)
+    # Slow grow + breathe
+    u = ease_out(min(1.0, t / 0.55))
+    breath = 1.0 + 0.018 * math.sin(t * 2.1)
+    scale = (0.78 + 0.22 * u) * breath
+    tw = int(W * 0.78 * scale)
+    aspect = dlp.height / max(1, dlp.width)
+    th = max(1, int(tw * aspect))
+    r = dlp.resize((tw, th), Image.Resampling.LANCZOS)
+    x = (W - tw) // 2
+    y = int(H * 0.38) - th // 2 + int(18 * math.sin(t * 1.2))
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(shade).ellipse(
+        [x + 40, y + th - 30, x + tw - 40, y + th + 40],
+        fill=(0, 0, 0, int(160 * u)),
+    )
+    shade = shade.filter(ImageFilter.GaussianBlur(28))
+    bg.alpha_composite(shade)
+    bg.alpha_composite(r, (x, y))
+    return cinematic_wash(bg.convert("RGB"), 0.55)
+
+
+def weeks_progress(t: float, t0: float, t1: float) -> float:
+    """0→1 over the weeks beat — linger sparse, then clearly fill."""
+    u = max(0.0, min(1.0, (t - t0) / max(0.001, t1 - t0)))
+    keys = [
+        (0.00, 0.0),
+        (0.10, 0.0),
+        (0.28, 0.35),
+        (0.48, 0.72),
+        (0.72, 1.0),
+        (1.00, 1.0),
+    ]
+    for (u0, m0), (u1, m1) in zip(keys, keys[1:]):
+        if u <= u1:
+            if u1 == u0:
+                return m0
+            return m0 + (m1 - m0) * ease_in_out((u - u0) / (u1 - u0))
+    return 1.0
+
+
+def week_label(progress: float) -> str:
+    weeks = int(round(progress * 16))
+    if weeks <= 0:
+        return "התחלה"
+    if weeks < 4:
+        return f"שבוע {weeks}"
+    if weeks < 8:
+        return f"שבוע {weeks}"
+    if weeks < 12:
+        return f"שבוע {weeks}"
+    return "שבוע 16"
+
+
+def draw_type(
+    canvas: Image.Image,
+    lines: list[str],
+    *,
+    y: int,
+    size: int,
+    fill: tuple,
+    opacity: float,
+    serif: bool = False,
+) -> None:
+    if opacity < 0.04:
+        return
+    fnt = font(size, serif=serif)
+    sizes = [measure(ln, fnt) for ln in lines]
+    line_gap = 14
+    line_h = max(th for _, th, _ in sizes) + line_gap
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for i, ln in enumerate(lines):
+        tw, th, bb = sizes[i]
+        x = (W - tw) // 2 - bb[0]
+        yy = y + i * line_h
+        d.text((x + 2, yy + 3), ln, font=fnt, fill=(0, 0, 0, int(200 * opacity)))
+        d.text((x, yy), ln, font=fnt, fill=(*fill, int(255 * opacity)))
+    canvas.paste(layer, (0, 0), layer)
+
+
+def text_op(t: float, t_in: float, t_hold: float, t_out: float) -> float:
+    if t < t_in or t >= t_out:
+        return 0.0
+    fade_in, fade_out = 0.28, 0.28
+    a = ease_out(min(1.0, (t - t_in) / fade_in))
+    if t > t_hold:
+        a = min(a, ease_out(min(1.0, (t_out - t) / fade_out)))
+    return a
+
+
+def morph_fill(before: Image.Image, after: Image.Image, progress: float, t: float) -> Image.Image:
+    """Soft full-frame blend — growth, not a scrubber UI."""
+    local = max(0.0, t - APPLY_HOLD)
+    zoom = 1.12 + 0.06 * ease_in_out(min(1.0, local / 5.5)) + 0.01 * math.sin(local * 1.3)
+    fx = 0.50 + 0.018 * math.sin(local * 0.95)
+    fy = 0.38 + 0.014 * math.cos(local * 1.05)
+    b = cover_window(before, zoom=zoom, focus_x=fx, focus_y=fy)
+    a = cover_window(after, zoom=zoom * 0.995, focus_x=fx + 0.008, focus_y=fy - 0.004)
+    # Slight radial preference so crown fills first
+    xs = np.linspace(-1, 1, W, dtype=np.float32)
+    ys = np.linspace(-1, 1, H, dtype=np.float32)
+    xx, yy = np.meshgrid(xs, ys)
+    # Bias fill from crown center outward
+    radial = np.clip(1.15 - np.sqrt((xx * 0.85) ** 2 + ((yy + 0.15) * 1.05) ** 2), 0, 1)
+    p = max(0.0, min(1.0, progress))
+    # Local progress: crown leads edges
+    local_p = np.clip(p * 1.25 + radial * 0.35 - 0.2, 0, 1)
+    # Smoothstep
+    local_p = local_p * local_p * (3 - 2 * local_p)
+    ba = np.asarray(b).astype(np.float32)
+    aa = np.asarray(a).astype(np.float32)
+    out = ba * (1 - local_p[..., None]) + aa * local_p[..., None]
+    im = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB")
+    return grade(cinematic_wash(im, 0.9), 1.2, 0.9, 0.98)
+
+
+def frame_at(
+    i: int,
+    foam_photo: Image.Image,
+    foam_tex: Image.Image,
+    before: Image.Image,
+    applied: Image.Image,
+    after: Image.Image,
+) -> Image.Image:
+    t = i / FPS
+
+    if t < FOAM_END:
+        canvas = foam_hero(foam_photo, t)
+        canvas = soft_grain(canvas, i, 0.18)
+        op = text_op(t, 0.2, 1.55, FOAM_END)
+        draw_type(canvas, ["קצף לבן"], y=200, size=78, fill=BONE, opacity=op, serif=True)
+        return canvas
+
+    # Thinning crown plate for melt
+    crown = live_cam(
+        before, t, FOAM_END, MELT_END + 0.15,
+        z0=1.08, z1=1.16, fx0=0.5, fx1=0.5, fy0=0.42, fy1=0.38,
+    )
+    crown = grade(crown, 1.14, 0.96, 0.98)
+
+    if t < LAND_END:
+        land = ease_out((t - FOAM_END) / max(0.001, LAND_END - FOAM_END))
+        melt = 0.0
+    elif t < MELT_END:
+        land = 1.0
+        melt = ease_in_out((t - LAND_END) / max(0.001, MELT_DUR))
+    else:
+        land, melt = 1.0, 1.0
+
+    ritual = cinematic_wash(crown, 0.7)
+    ritual = wet_sheen(ritual, melt if t >= LAND_END else 0.0)
+
+    if melt < 0.995 and t < APPLY_HOLD:
+        foam = foam_layer(foam_tex, ritual, melt=melt, land=land)
+        ritual = Image.alpha_composite(ritual.convert("RGBA"), foam).convert("RGB")
+
+    # Applied beauty photo (hands pressing foam into crown)
+    applied_cam = live_cam(
+        applied, t, MELT_END - 0.2, APPLY_HOLD + 0.4,
+        z0=1.05, z1=1.12, fx0=0.5, fx1=0.5, fy0=0.45, fy1=0.42,
+    )
+    applied_cam = grade(cinematic_wash(applied_cam, 0.55), 1.1, 1.02, 1.02)
+
+    if t < APPLY_HOLD:
+        canvas = ritual
+        # Crossfade black foam → crown
+        if t < FOAM_END + 0.32:
+            hero = foam_hero(foam_photo, FOAM_END)
+            u = ease_in_out((t - FOAM_END) / 0.32)
+            canvas = Image.blend(hero, canvas, u)
+        # Soft land into real applied photo near end of melt
+        if t >= MELT_END - 0.35:
+            u = ease_in_out((t - (MELT_END - 0.35)) / max(0.001, APPLY_HOLD - (MELT_END - 0.35)))
+            canvas = Image.blend(canvas, applied_cam, u)
+        canvas = soft_grain(canvas, i, 0.2)
+        op = text_op(t, FOAM_END + 0.1, LAND_END + 0.8, APPLY_HOLD - 0.1)
+        draw_type(canvas, ["על הראש"], y=200, size=72, fill=BONE, opacity=op, serif=True)
+        return canvas
+
+    # Weeks fill morph — same crown family
+    if t < WEEKS_END:
+        prog = weeks_progress(t, APPLY_HOLD, WEEKS_END)
+        filled = morph_fill(before, after, prog, t)
+        if t < APPLY_HOLD + 0.4:
+            u = ease_in_out((t - APPLY_HOLD) / 0.4)
+            filled = Image.blend(applied_cam, filled, u)
+        canvas = soft_grain(filled, i, 0.18)
+        op = text_op(t, APPLY_HOLD + 0.15, WEEKS_END - 0.45, WEEKS_END)
+        draw_type(canvas, [week_label(prog)], y=190, size=64, fill=GOLD, opacity=op)
+        op2 = text_op(t, APPLY_HOLD + 0.5, WEEKS_END - 0.7, WEEKS_END - 0.12)
+        draw_type(canvas, ["מצליח שיער"], y=280, size=46, fill=BONE, opacity=op2 * 0.95)
+        return canvas
+
+    # Dense after hold + ask
+    local = t - WEEKS_END
+    # Favor denser mid-scalp, not the open whorl center
+    hold = live_cam(after, t, WEEKS_END, DUR, z0=1.12, z1=1.22, fx0=0.48, fx1=0.52, fy0=0.34, fy1=0.30)
+    hold = grade(cinematic_wash(hold, 0.55), 1.2, 0.98, 1.06)
+    hold = ImageEnhance.Contrast(hold).enhance(1.08)
+    if local < 0.35:
+        hold = Image.blend(morph_fill(before, after, 1.0, t), hold, ease_in_out(local / 0.35))
+    canvas = soft_grain(hold, i, 0.16)
+    op = text_op(t, WEEKS_END + 0.08, DUR - 1.15, DUR - 0.12)
+    draw_type(canvas, ["תוך כמה שבועות"], y=200, size=56, fill=BONE, opacity=op, serif=True)
+    op2 = text_op(t, WEEKS_END + 0.95, DUR - 0.45, DUR)
+    draw_type(canvas, ["מה שמים — בתגובה"], y=290, size=38, fill=GOLD, opacity=op2)
+    return canvas
+
+
+def make_cover(foam_photo: Image.Image, applied: Image.Image, after: Image.Image) -> Image.Image:
+    left = foam_hero(foam_photo, 1.2)
+    mid = grade(cinematic_wash(cover_window(applied, zoom=1.08, focus_x=0.5, focus_y=0.44), 0.5), 1.1, 1.02, 1.02)
+    right = grade(cinematic_wash(cover_window(after, zoom=1.1, focus_x=0.5, focus_y=0.4), 0.55), 1.14, 1.0, 1.04)
+    xs = np.arange(W, dtype=np.float32)
+    # Soft wipe foam → applied → dense
+    m1 = np.clip((xs - W * 0.28) / 70.0, 0, 1)
+    m2 = np.clip((xs - W * 0.62) / 70.0, 0, 1)
+    la = np.asarray(left).astype(np.float32)
+    ma = np.asarray(mid).astype(np.float32)
+    ra = np.asarray(right).astype(np.float32)
+    mix = la * (1 - m1[None, :, None]) + ma * m1[None, :, None]
+    out = mix * (1 - m2[None, :, None]) + ra * m2[None, :, None]
+    cover = Image.fromarray(np.clip(out, 0, 255).astype(np.uint8), "RGB")
+    draw_type(cover, ["קצף על הראש"], y=150, size=66, fill=BONE, opacity=1.0, serif=True)
+    draw_type(cover, ["תוך כמה שבועות"], y=240, size=40, fill=GOLD, opacity=0.95)
+    return cover
+
+
+def write_audio(path: Path) -> None:
+    """Soft ASMR-ish bed: low rumble + soft foam hiss + tick accents."""
+    sr = 44100
+    n = int(sr * DUR)
+    t = np.arange(n) / sr
+    rng = np.random.default_rng(42)
+    rumble = 0.045 * np.sin(2 * np.pi * 55 * t) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.35 * t))
+    hiss = rng.normal(0, 0.012, n).astype(np.float32)
+    # Band-ish hiss via simple diff
+    hiss = np.concatenate([[0], np.diff(hiss)]) * 0.7
+    env = np.ones(n, dtype=np.float32)
+    # Soft swell into melt
+    for i, ti in enumerate(t):
+        if ti < FOAM_END:
+            env[i] = 0.55 + 0.25 * ease_out(ti / FOAM_END)
+        elif ti < MELT_END:
+            env[i] = 0.85 + 0.15 * math.sin((ti - FOAM_END) * 3.2)
+        elif ti < WEEKS_END:
+            env[i] = 0.7 + 0.12 * math.sin((ti - MELT_END) * 1.4)
+        else:
+            env[i] = 0.55 * (1.0 - 0.35 * ((ti - WEEKS_END) / (DUR - WEEKS_END)))
+    audio = (rumble + hiss) * env
+    # Soft ticks at beat changes
+    for beat in (FOAM_END, LAND_END, MELT_END, WEEKS_END):
+        idx = int(beat * sr)
+        span = int(0.04 * sr)
+        if idx + span < n:
+            click = np.sin(2 * np.pi * 880 * np.arange(span) / sr) * np.linspace(0.08, 0, span)
+            audio[idx : idx + span] += click.astype(np.float32)
+    audio = np.clip(audio, -0.95, 0.95)
+    pcm = (audio * 32767).astype(np.int16)
+    with wave.open(str(path), "w") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes(pcm.tobytes())
+
+
+def encode(frames_dir: Path, audio: Path, mp4: Path) -> None:
+    subprocess.run(
+        [
+            "ffmpeg", "-y",
+            "-framerate", str(FPS),
+            "-i", str(frames_dir / "f_%05d.jpg"),
+            "-i", str(audio),
+            "-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k",
+            "-shortest", "-movflags", "+faststart",
+            str(mp4),
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+
+def main() -> None:
+    OUT.mkdir(parents=True, exist_ok=True)
+    FRAMES.mkdir(parents=True, exist_ok=True)
+    ART.mkdir(parents=True, exist_ok=True)
+
+    foam_photo = Image.open(ASSETS / "foam_dollop_photo.jpg").convert("RGB")
+    # Same cutout melt v10 uses — soft alpha, no square plate
+    foam_tex = Image.open(ASSETS / "foam_dollop.png").convert("RGBA")
+    before_raw = Image.open(ASSETS / "gen_before_thin.jpg")
+    after_raw = Image.open(ASSETS / "gen_after_dense.jpg")
+    applied = Image.open(ASSETS / "gen_foam_on_scalp.jpg").convert("RGB")
+    before, after = prep_plates(before_raw, after_raw)
+    applied = grade(applied, 1.08, 1.02, 1.02)
+
+    print(f"yt foam-weeks v6 · {N}f @{FPS} · dur={DUR}s", flush=True)
+    for i in range(N):
+        frame = frame_at(i, foam_photo, foam_tex, before, applied, after)
+        frame.save(FRAMES / f"f_{i:05d}.jpg", quality=93, optimize=True)
+        if i % 60 == 0:
+            print(f"  frame {i}/{N}", flush=True)
+
+    audio = OUT / "out" / "bed.wav"
+    audio.parent.mkdir(parents=True, exist_ok=True)
+    write_audio(audio)
+
+    mp4 = OUT / "MinoxShop_yt_foam_weeks_v6.mp4"
+    encode(FRAMES, audio, mp4)
+
+    compact = OUT / "video_1.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-y", "-i", str(mp4),
+            "-c:v", "libx264", "-crf", "26", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
+            str(compact),
+        ],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(["cp", str(compact), str(mp4)], check=True)
+
+    cover = make_cover(foam_photo, applied, after)
+    cover_path = OUT / "MinoxShop_yt_foam_weeks_v6_COVER.jpg"
+    cover.save(cover_path, quality=93, optimize=True)
+
+    for src, name in (
+        (mp4, "DOWNLOAD_yt_foam_weeks_v6.mp4"),
+        (mp4, "MinoxShop_yt_foam_weeks_v6.mp4"),
+        (cover_path, "MinoxShop_yt_foam_weeks_v6_COVER.jpg"),
+        (cover_path, "DOWNLOAD_yt_foam_weeks_v6_COVER.jpg"),
+    ):
+        subprocess.run(["cp", str(src), str(ART / name)], check=True)
+
+    print(f"done → {mp4} ({mp4.stat().st_size // 1024} KB)", flush=True)
+
+
+if __name__ == "__main__":
+    main()
