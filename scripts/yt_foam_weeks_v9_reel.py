@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """YouTube Shorts v9 — «קצף על הראש».
 
-v8 story + sharp Rogaine product outro (men + women kits from the shop).
-Full product cards — no broken cutouts. Salesy CTA. No Member's Mark.
-~17.0s · 1080×1920 · 30fps
+Explosive foam open → scalp melt → weeks fill → Rogaine product cards.
+Punchier hook (slam + flash + fast land). No Member's Mark.
+~16.5s · 1080×1920 · 30fps
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-W, H, FPS, DUR = 1080, 1920, 30, 17.0
+W, H, FPS, DUR = 1080, 1920, 30, 16.5
 N = int(round(FPS * DUR))
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,16 +35,16 @@ INK = (18, 14, 12)
 BLACK = (6, 5, 5)
 NAVY = (7, 12, 26)
 
-# Beats — one continuous thread
-FOAM_END = 1.85
-LAND_END = 2.70
-MELT_END = 4.85
-WEEKS_END = 11.20
-HOLD_END = 13.05         # dense result beat
-# 13.05→17.0 sharp Rogaine product cards outro
+# Beats — explosive open, then same story
+FOAM_END = 1.00          # slam foam hook
+LAND_END = 1.55          # hard land on scalp
+MELT_END = 3.70
+WEEKS_END = 10.55
+HOLD_END = 12.40         # dense result beat
+# 12.40→16.5 Rogaine product cards
 
 MELT_DUR = MELT_END - LAND_END
-APPLY_HOLD = 5.45
+APPLY_HOLD = 4.40
 
 # Real-ish calendar span shown on screen (~4 months)
 TOTAL_WEEKS = 16.0
@@ -303,28 +303,60 @@ def black_field() -> Image.Image:
 
 
 def foam_hero(dollop: Image.Image, t: float) -> Image.Image:
-    """Premium foam on black — the beat they said is fine."""
+    """Explosive foam slam — overshoot pop, flash, micro-shake."""
     bg = black_field().convert("RGBA")
     dlp = punch_white(dollop)
-    # Slow grow + breathe
-    u = ease_out(min(1.0, t / 0.55))
-    breath = 1.0 + 0.018 * math.sin(t * 2.1)
-    scale = (0.78 + 0.22 * u) * breath
-    tw = int(W * 0.78 * scale)
+    alpha = dlp.split()[-1]
+    rgb = ImageEnhance.Contrast(dlp.convert("RGB")).enhance(1.2)
+    rgb = ImageEnhance.Sharpness(rgb).enhance(1.4)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
+    dlp = Image.merge("RGBA", (*rgb.split(), alpha))
+
+    # Overshoot slam: already huge on frame 1 → settle → breath
+    if t < 0.16:
+        u = ease_out(t / 0.16)
+        scale = 1.05 + 0.28 * u  # fills the screen immediately
+    elif t < 0.40:
+        u = ease_in_out((t - 0.16) / 0.24)
+        scale = 1.33 - 0.20 * u
+    else:
+        breath = 1.0 + 0.024 * math.sin((t - 0.40) * 3.6)
+        scale = 1.13 * breath
+
+    tw = int(W * 0.98 * scale)
     aspect = dlp.height / max(1, dlp.width)
     th = max(1, int(tw * aspect))
     r = dlp.resize((tw, th), Image.Resampling.LANCZOS)
-    x = (W - tw) // 2
-    y = int(H * 0.38) - th // 2 + int(18 * math.sin(t * 1.2))
+
+    shake = 0
+    if t < 0.28:
+        shake = int(16 * (1.0 - t / 0.28) * math.sin(t * 58))
+    x = (W - tw) // 2 + shake
+    # Center foam in the mobile safe zone (less empty black)
+    y = int(H * 0.44) - th // 2 + int(8 * math.sin(t * 2.6)) + int(shake * 0.3)
+
     shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(shade).ellipse(
-        [x + 40, y + th - 30, x + tw - 40, y + th + 40],
-        fill=(0, 0, 0, int(160 * u)),
+        [x + 30, y + th - 36, x + tw - 30, y + th + 48],
+        fill=(0, 0, 0, 190),
     )
-    shade = shade.filter(ImageFilter.GaussianBlur(28))
+    shade = shade.filter(ImageFilter.GaussianBlur(26))
     bg.alpha_composite(shade)
     bg.alpha_composite(r, (x, y))
-    return cinematic_wash(bg.convert("RGB"), 0.55)
+
+    flash = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(flash)
+    if t < 0.16:
+        fa = int(160 * (1.0 - t / 0.16) ** 1.15)
+        d.rectangle([0, 0, W, H], fill=(255, 250, 244, fa))
+    glow_a = int(70 + 30 * math.sin(t * 4.2))
+    cx, cy = W // 2 + shake // 2, y + th // 2
+    d.ellipse([cx - 380, cy - 300, cx + 380, cy + 300], fill=(255, 236, 210, glow_a))
+    flash = flash.filter(ImageFilter.GaussianBlur(42 if t >= 0.16 else 10))
+    out = Image.alpha_composite(bg, flash).convert("RGB")
+    out = ImageEnhance.Contrast(out).enhance(1.16)
+    out = ImageEnhance.Brightness(out).enhance(1.04)
+    return cinematic_wash(out, 0.28)
 
 
 def calendar_weeks(t: float, t0: float, t1: float) -> float:
@@ -459,17 +491,19 @@ def frame_at(
 
     if t < FOAM_END:
         canvas = foam_hero(foam_photo, t)
-        canvas = soft_grain(canvas, i, 0.18)
-        op = text_op(t, 0.2, 1.55, FOAM_END)
-        draw_type(canvas, ["קצף לבן"], y=200, size=78, fill=BONE, opacity=op, serif=True)
+        canvas = soft_grain(canvas, i, 0.14)
+        # Text slams after impact flash
+        op = text_op(t, 0.10, FOAM_END - 0.10, FOAM_END)
+        sz = 102 if t < 0.5 else 90
+        draw_type(canvas, ["קצף לבן"], y=140, size=sz, fill=BONE, opacity=op, serif=False)
         return canvas
 
-    # Thinning crown plate for melt
+    # Thinning crown plate for melt — punchier push-in
     crown = live_cam(
         before, t, FOAM_END, MELT_END + 0.15,
-        z0=1.08, z1=1.16, fx0=0.5, fx1=0.5, fy0=0.42, fy1=0.38,
+        z0=1.14, z1=1.22, fx0=0.5, fx1=0.5, fy0=0.40, fy1=0.36,
     )
-    crown = grade(crown, 1.14, 0.96, 0.98)
+    crown = grade(crown, 1.18, 0.95, 0.97)
 
     if t < LAND_END:
         land = ease_out((t - FOAM_END) / max(0.001, LAND_END - FOAM_END))
@@ -480,34 +514,44 @@ def frame_at(
     else:
         land, melt = 1.0, 1.0
 
-    ritual = cinematic_wash(crown, 0.7)
+    ritual = cinematic_wash(crown, 0.55)
     ritual = wet_sheen(ritual, melt if t >= LAND_END else 0.0)
 
     if melt < 0.995 and t < APPLY_HOLD:
         foam = foam_layer(foam_tex, ritual, melt=melt, land=land)
+        # Drop-from-above on first land frames
+        if t < LAND_END:
+            drop = 1.0 - land
+            shifted = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            shifted.alpha_composite(foam, (0, -int(160 * drop)))
+            foam = shifted
         ritual = Image.alpha_composite(ritual.convert("RGBA"), foam).convert("RGB")
+        if FOAM_END <= t < FOAM_END + 0.18:
+            fa = int(90 * (1.0 - (t - FOAM_END) / 0.18))
+            flash = Image.new("RGBA", (W, H), (255, 250, 240, fa))
+            ritual = Image.alpha_composite(ritual.convert("RGBA"), flash).convert("RGB")
 
     # Applied beauty photo (hands pressing foam into crown)
     applied_cam = live_cam(
         applied, t, MELT_END - 0.2, APPLY_HOLD + 0.4,
-        z0=1.05, z1=1.12, fx0=0.5, fx1=0.5, fy0=0.45, fy1=0.42,
+        z0=1.08, z1=1.16, fx0=0.5, fx1=0.5, fy0=0.44, fy1=0.40,
     )
-    applied_cam = grade(cinematic_wash(applied_cam, 0.55), 1.1, 1.02, 1.02)
+    applied_cam = grade(cinematic_wash(applied_cam, 0.45), 1.12, 1.02, 1.02)
 
     if t < APPLY_HOLD:
         canvas = ritual
-        # Crossfade black foam → crown
-        if t < FOAM_END + 0.32:
+        # Harder whip: short blend from foam hero → crown
+        if t < FOAM_END + 0.16:
             hero = foam_hero(foam_photo, FOAM_END)
-            u = ease_in_out((t - FOAM_END) / 0.32)
+            u = ease_in((t - FOAM_END) / 0.16)
             canvas = Image.blend(hero, canvas, u)
         # Soft land into real applied photo near end of melt
-        if t >= MELT_END - 0.35:
-            u = ease_in_out((t - (MELT_END - 0.35)) / max(0.001, APPLY_HOLD - (MELT_END - 0.35)))
+        if t >= MELT_END - 0.28:
+            u = ease_in_out((t - (MELT_END - 0.28)) / max(0.001, APPLY_HOLD - (MELT_END - 0.28)))
             canvas = Image.blend(canvas, applied_cam, u)
-        canvas = soft_grain(canvas, i, 0.2)
-        op = text_op(t, FOAM_END + 0.1, LAND_END + 0.8, APPLY_HOLD - 0.1)
-        draw_type(canvas, ["על הקרקפת"], y=200, size=68, fill=BONE, opacity=op, serif=True)
+        canvas = soft_grain(canvas, i, 0.16)
+        op = text_op(t, FOAM_END + 0.05, LAND_END + 0.55, APPLY_HOLD - 0.08)
+        draw_type(canvas, ["על הקרקפת"], y=170, size=76, fill=BONE, opacity=op, serif=False)
         return canvas
 
     # Weeks fill morph — calendar clock + clinical density
@@ -703,16 +747,15 @@ def write_audio(path: Path) -> None:
     n = int(sr * DUR)
     t = np.arange(n) / sr
     rng = np.random.default_rng(42)
-    rumble = 0.045 * np.sin(2 * np.pi * 55 * t) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.35 * t))
-    hiss = rng.normal(0, 0.012, n).astype(np.float32)
-    # Band-ish hiss via simple diff
-    hiss = np.concatenate([[0], np.diff(hiss)]) * 0.7
+    rumble = 0.055 * np.sin(2 * np.pi * 48 * t) * (0.55 + 0.45 * np.sin(2 * np.pi * 0.35 * t))
+    hiss = rng.normal(0, 0.014, n).astype(np.float32)
+    hiss = np.concatenate([[0], np.diff(hiss)]) * 0.75
     env = np.ones(n, dtype=np.float32)
     for i, ti in enumerate(t):
         if ti < FOAM_END:
-            env[i] = 0.55 + 0.25 * ease_out(ti / FOAM_END)
+            env[i] = 0.72 + 0.28 * ease_out(ti / max(0.001, FOAM_END))
         elif ti < MELT_END:
-            env[i] = 0.85 + 0.15 * math.sin((ti - FOAM_END) * 3.2)
+            env[i] = 0.9 + 0.12 * math.sin((ti - FOAM_END) * 3.6)
         elif ti < WEEKS_END:
             env[i] = 0.7 + 0.12 * math.sin((ti - MELT_END) * 1.4)
         elif ti < HOLD_END:
@@ -720,11 +763,22 @@ def write_audio(path: Path) -> None:
         else:
             env[i] = 0.62 + 0.08 * math.sin((ti - HOLD_END) * 1.2)
     audio = (rumble + hiss) * env
-    for beat in (FOAM_END, LAND_END, MELT_END, WEEKS_END, HOLD_END):
+    # Opening boom + land thump + soft beat ticks
+    boom_n = int(0.12 * sr)
+    boom = np.sin(2 * np.pi * 62 * np.arange(boom_n) / sr) * np.linspace(0.55, 0, boom_n)
+    audio[:boom_n] += boom.astype(np.float32)
+    for beat, amp, freq in (
+        (0.05, 0.22, 140),
+        (FOAM_END, 0.28, 90),
+        (LAND_END, 0.16, 220),
+        (MELT_END, 0.1, 880),
+        (WEEKS_END, 0.1, 880),
+        (HOLD_END, 0.1, 880),
+    ):
         idx = int(beat * sr)
-        span = int(0.04 * sr)
+        span = int(0.05 * sr)
         if idx + span < n:
-            click = np.sin(2 * np.pi * 880 * np.arange(span) / sr) * np.linspace(0.08, 0, span)
+            click = np.sin(2 * np.pi * freq * np.arange(span) / sr) * np.linspace(amp, 0, span)
             audio[idx : idx + span] += click.astype(np.float32)
     audio = np.clip(audio, -0.95, 0.95)
     pcm = (audio * 32767).astype(np.int16)
