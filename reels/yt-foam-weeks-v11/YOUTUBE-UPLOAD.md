@@ -19,6 +19,11 @@ https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fix-formatted
 - multi-scale weeks morph (less CGI ghosting)
 - softer status wording
 
+## YouTube cover (חשוב)
+ב־Shorts **אי אפשר להעלות תמונת כריכה** בערוץ קטן — רק לבחור פריים מהסרטון.
+בקובץ הזה יש **0.4 שניות בתחילה** עם הכריכה החזקה (לפני/אחרי + באנר צהוב).
+אחרי העלאה: עריכת ה־Short → כריכה → בחר את **הפריים הראשון**.
+
 ## Title
 ```
 רואה את הקרקפת? — אחרי ארבעה חודשים
