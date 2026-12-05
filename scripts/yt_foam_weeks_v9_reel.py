@@ -312,28 +312,28 @@ def foam_hero(dollop: Image.Image, t: float) -> Image.Image:
     rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
     dlp = Image.merge("RGBA", (*rgb.split(), alpha))
 
-    # Overshoot slam: already huge on frame 1 → settle → breath
-    if t < 0.16:
-        u = ease_out(t / 0.16)
-        scale = 1.05 + 0.28 * u  # fills the screen immediately
-    elif t < 0.40:
-        u = ease_in_out((t - 0.16) / 0.24)
-        scale = 1.33 - 0.20 * u
+    # Aggressive continuous push-in (readable motion on Shorts)
+    # Frame 0: extreme close macro → pulls slightly → punches forward again
+    if t < 0.22:
+        u = ease_out(t / 0.22)
+        scale = 1.55 - 0.22 * u  # start HUGE, slight pull
+    elif t < 0.55:
+        u = ease_in_out((t - 0.22) / 0.33)
+        scale = 1.33 + 0.22 * u  # punch forward
     else:
-        breath = 1.0 + 0.024 * math.sin((t - 0.40) * 3.6)
-        scale = 1.13 * breath
+        u = (t - 0.55) / max(0.001, FOAM_END - 0.55)
+        scale = 1.55 + 0.18 * ease_in(u)  # keep rushing into cut
 
-    tw = int(W * 0.98 * scale)
+    tw = int(W * 1.05 * scale)
     aspect = dlp.height / max(1, dlp.width)
     th = max(1, int(tw * aspect))
     r = dlp.resize((tw, th), Image.Resampling.LANCZOS)
 
-    shake = 0
-    if t < 0.28:
-        shake = int(16 * (1.0 - t / 0.28) * math.sin(t * 58))
+    # Harder impact shake + drift so motion is obvious
+    shake = int(22 * math.exp(-t * 4.5) * math.sin(t * 70))
+    drift_y = int(-40 * ease_out(min(1.0, t / FOAM_END)))  # rises into camera
     x = (W - tw) // 2 + shake
-    # Center foam in the mobile safe zone (less empty black)
-    y = int(H * 0.44) - th // 2 + int(8 * math.sin(t * 2.6)) + int(shake * 0.3)
+    y = int(H * 0.46) - th // 2 + drift_y + int(shake * 0.45)
 
     shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(shade).ellipse(
