@@ -1,5 +1,14 @@
 # YouTube Shorts — קצף על הקרקפת (v11 · trust polish)
 
+## Download (direct)
+```
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fix-formatted-hero-75a4/public/social/yt-foam-weeks-v11.mp4
+```
+Cover:
+```
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fix-formatted-hero-75a4/public/social/yt-foam-weeks-v11-cover.jpg
+```
+
 ## What changed vs v10
 **Hook untouched.** Only safer polish:
 - denser foam nest into hair strands
