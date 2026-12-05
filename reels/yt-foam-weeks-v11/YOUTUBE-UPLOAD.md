@@ -4,7 +4,7 @@
 ```
 https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fix-formatted-hero-75a4/public/social/yt-foam-weeks-v11.mp4
 ```
-Cover (מומלץ — קרקפת / מקסימום קליק):
+Cover (מומלץ — לפני/אחרי + באנר צהוב):
 ```
 https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/fix-formatted-hero-75a4/public/social/yt-foam-weeks-v11-cover-click.jpg
 ```
