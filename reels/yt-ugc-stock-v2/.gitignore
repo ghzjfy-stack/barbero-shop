@@ -1,0 +1,5 @@
+out/
+assets/raw/vid/
+assets/raw/extra/
+*.wav
+video_1.mp4
