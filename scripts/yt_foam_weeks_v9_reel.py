@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """YouTube Shorts v9 — «קצף על הראש».
 
-v8 story + beautiful Rogaine foam product outro (men + women cans).
-Differentiates from the previous upload that ended on the dense scalp alone.
-No Member's Mark. Natural Hebrew. Unisex.
-~16.2s · 1080×1920 · 30fps
+v8 story + sharp Rogaine product outro (men + women kits from the shop).
+Full product cards — no broken cutouts. Salesy CTA. No Member's Mark.
+~17.0s · 1080×1920 · 30fps
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageFont
 
-W, H, FPS, DUR = 1080, 1920, 30, 16.2
+W, H, FPS, DUR = 1080, 1920, 30, 17.0
 N = int(round(FPS * DUR))
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,7 +33,7 @@ BONE = (248, 244, 236)
 GOLD = (232, 198, 120)
 INK = (18, 14, 12)
 BLACK = (6, 5, 5)
-NAVY = (10, 16, 32)
+NAVY = (7, 12, 26)
 
 # Beats — one continuous thread
 FOAM_END = 1.85
@@ -42,7 +41,7 @@ LAND_END = 2.70
 MELT_END = 4.85
 WEEKS_END = 11.20
 HOLD_END = 13.05         # dense result beat
-# 13.05→16.2 Rogaine product outro
+# 13.05→17.0 sharp Rogaine product cards outro
 
 MELT_DUR = MELT_END - LAND_END
 APPLY_HOLD = 5.45
@@ -454,7 +453,7 @@ def frame_at(
     applied: Image.Image,
     after: Image.Image,
     men_pack: Image.Image,
-    women_cans: Image.Image,
+    women_pack: Image.Image,
 ) -> Image.Image:
     t = i / FPS
 
@@ -542,11 +541,11 @@ def frame_at(
         # Soft dissolve into product
         if t > HOLD_END - 0.4:
             u = ease_in_out((t - (HOLD_END - 0.4)) / 0.4)
-            canvas = Image.blend(canvas, product_outro(men_pack, women_cans, HOLD_END), u)
+            canvas = Image.blend(canvas, product_outro(men_pack, women_pack, HOLD_END), u)
         return canvas
 
-    # Beautiful Rogaine foam outro — different brand ending
-    canvas = product_outro(men_pack, women_cans, t)
+    # Sharp Rogaine product cards — salesy ending
+    canvas = product_outro(men_pack, women_pack, t)
     canvas = soft_grain(canvas, i, 0.14)
     return canvas
 
@@ -555,67 +554,111 @@ def navy_field() -> Image.Image:
     arr = np.zeros((H, W, 3), dtype=np.float32)
     arr[:] = NAVY
     yy, xx = np.mgrid[0:H, 0:W]
-    r = np.sqrt(((xx - W * 0.5) / (W * 0.55)) ** 2 + ((yy - H * 0.42) / (H * 0.38)) ** 2)
-    spot = (np.clip(1.08 - r, 0, 1)[..., None] ** 1.35)
-    arr = arr + np.array((36, 58, 102), np.float32) * spot
-    # Soft top vignette
-    fade = (yy / H)[..., None]
-    arr = arr * (0.92 + 0.08 * (1 - fade))
+    r = np.sqrt(((xx - W * 0.5) / (W * 0.65)) ** 2 + ((yy - H * 0.45) / (H * 0.52)) ** 2)
+    spot = (np.clip(1.1 - r, 0, 1)[..., None] ** 1.15)
+    arr = arr + np.array((40, 66, 112), np.float32) * spot
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
-def fit_pack(im: Image.Image, max_w: int, max_h: int) -> Image.Image:
-    im = im.convert("RGBA")
-    s = min(max_w / im.width, max_h / im.height)
-    return im.resize((max(1, int(im.width * s)), max(1, int(im.height * s))), Image.Resampling.LANCZOS)
+def _round_mask(w: int, h: int, radius: int) -> Image.Image:
+    m = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], radius=radius, fill=255)
+    return m
 
 
-def product_outro(men_pack: Image.Image, women_cans: Image.Image, t: float) -> Image.Image:
-    """Premium dual Rogaine foam reveal — men + women, soft float."""
+def product_card(im: Image.Image, card_w: int, card_h: int, pad: int = 44) -> Image.Image:
+    """Full shop kit on a soft studio card — never punch through metal/caps."""
+    rgb = im.convert("RGB")
+    arr = np.asarray(rgb)
+    content = (arr.min(axis=2) < 250) | ((arr.max(axis=2) - arr.min(axis=2)) > 4)
+    # Dilate so white caps stay inside the crop
+    mimg = Image.fromarray((content.astype(np.uint8) * 255), "L").filter(ImageFilter.MaxFilter(15))
+    m = np.asarray(mimg)
+    ys, xs = np.where(m > 0)
+    margin = 24
+    crop = rgb.crop(
+        (
+            max(0, int(xs.min()) - margin),
+            max(0, int(ys.min()) - margin),
+            min(rgb.width, int(xs.max()) + margin + 1),
+            min(rgb.height, int(ys.max()) + margin + 1),
+        )
+    )
+    iw, ih = card_w - 2 * pad, card_h - 2 * pad
+    # Leave clear studio margin so kits never kiss the card edge
+    s = min(iw / crop.width, ih / crop.height) * 0.82
+    nw, nh = max(1, int(crop.width * s)), max(1, int(crop.height * s))
+    pack = crop.resize((nw, nh), Image.Resampling.LANCZOS)
+    pack = ImageEnhance.Sharpness(pack).enhance(1.5)
+    pack = ImageEnhance.Contrast(pack).enhance(1.12)
+    pack = ImageEnhance.Color(pack).enhance(1.08)
+
+    base = Image.new("RGB", (card_w, card_h), (250, 251, 253))
+    grad = np.linspace(1.03, 0.97, card_h, dtype=np.float32)[:, None, None]
+    base = Image.fromarray(np.clip(np.asarray(base).astype(np.float32) * grad, 0, 255).astype(np.uint8), "RGB")
+    base.paste(pack, ((card_w - nw) // 2, (card_h - nh) // 2))
+    rgba = base.convert("RGBA")
+    rgba.putalpha(_round_mask(card_w, card_h, 40))
+    return rgba
+
+
+def _card_shadow(w: int, h: int, a: int = 150) -> Image.Image:
+    sh = Image.new("RGBA", (w + 90, h + 90), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).rounded_rectangle([18, 30, w + 55, h + 60], radius=40, fill=(0, 0, 0, a))
+    return sh.filter(ImageFilter.GaussianBlur(26))
+
+
+def product_outro(men_pack: Image.Image, women_pack: Image.Image, t: float) -> Image.Image:
+    """Sharp salesy Rogaine kits — full cards, women then men, clean CTA."""
     local = max(0.0, t - HOLD_END)
     bg = navy_field().convert("RGBA")
-    pop = ease_out(min(1.0, local / 0.45))
-    breath = 1.0 + 0.012 * math.sin(local * 1.7)
+    pop = ease_out(min(1.0, local / 0.4))
+    breath = 1.0 + 0.008 * math.sin(local * 1.55)
 
-    women = fit_pack(women_cans, int(420 * breath), int(780 * breath))
-    men = fit_pack(men_pack, int(520 * breath), int(720 * breath))
+    cw = int(1000 * breath)
+    ch = int(720 * breath)
+    women = product_card(women_pack, cw, ch, pad=56)
+    men = product_card(men_pack, cw, ch, pad=56)
 
-    # Soft drop shadows
-    def shadow_for(w: int, h: int, a: int = 140) -> Image.Image:
-        sh = Image.new("RGBA", (w + 80, 70), (0, 0, 0, 0))
-        ImageDraw.Draw(sh).ellipse([10, 10, w + 60, 58], fill=(0, 0, 0, a))
-        return sh.filter(ImageFilter.GaussianBlur(18))
-
-    wx = int(W * 0.08)
-    wy = int(H * 0.30) + int((1 - pop) * 50)
-    mx = int(W * 0.42)
-    my = int(H * 0.28) + int((1 - pop) * 40)
+    gap = 28
+    y0 = 275 + int((1 - pop) * 36)
+    wx = (W - women.width) // 2
+    mx = (W - men.width) // 2
+    wy = y0
+    my = y0 + women.height + gap
 
     if pop < 1:
         women.putalpha(women.split()[-1].point(lambda a: int(a * pop)))
         men.putalpha(men.split()[-1].point(lambda a: int(a * pop)))
 
-    bg.alpha_composite(shadow_for(women.width, women.height, int(150 * pop)), (wx - 20, wy + women.height - 30))
-    bg.alpha_composite(shadow_for(men.width, men.height, int(160 * pop)), (mx - 10, my + men.height - 24))
-    bg.alpha_composite(women, (wx, wy))
-    bg.alpha_composite(men, (mx, my))
+    for x, y, card in ((wx, wy, women), (mx, my, men)):
+        sh = _card_shadow(card.width, card.height, int(150 * pop))
+        if pop < 1:
+            sh.putalpha(sh.split()[-1].point(lambda a: int(a * pop)))
+        bg.alpha_composite(sh, (x - 30, y - 8))
+        bg.alpha_composite(card, (x, y))
 
-    # Soft light sweep
+    # Soft warm sweep
     sweep = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(sweep)
-    cx = int((0.2 + 0.6 * ((math.sin(local * 0.9) + 1) * 0.5)) * W)
-    for i, a in enumerate((14, 8, 4)):
-        pad = 110 + i * 80
-        d.ellipse((cx - pad, -140, cx + pad, H + 140), fill=(255, 236, 210, a))
-    sweep = sweep.filter(ImageFilter.GaussianBlur(70))
+    cx = int((0.25 + 0.5 * ((math.sin(local * 0.85) + 1) * 0.5)) * W)
+    d.ellipse((cx - 200, -120, cx + 200, H + 120), fill=(255, 236, 210, 12))
+    sweep = sweep.filter(ImageFilter.GaussianBlur(75))
     out = Image.alpha_composite(bg, sweep).convert("RGB")
 
-    op1 = text_op(t, HOLD_END + 0.15, DUR - 1.4, DUR - 0.2)
-    draw_type(out, ["קצף מקורי"], y=160, size=58, fill=BONE, opacity=op1, serif=False)
-    op2 = text_op(t, HOLD_END + 0.55, DUR - 1.0, DUR - 0.15)
-    draw_type(out, ["לגברים ולנשים"], y=250, size=42, fill=GOLD, opacity=op2)
-    op3 = text_op(t, HOLD_END + 1.15, DUR - 0.35, DUR)
-    draw_type(out, ["הקישור בתגובה"], y=H - 220, size=40, fill=BONE, opacity=op3)
+    op1 = text_op(t, HOLD_END + 0.12, DUR - 1.5, DUR - 0.25)
+    draw_type(out, ["קצף מקורי מארה״ב"], y=110, size=54, fill=BONE, opacity=op1, serif=False)
+    op2 = text_op(t, HOLD_END + 0.45, DUR - 1.15, DUR - 0.2)
+    draw_type(out, ["לגברים ולנשים"], y=186, size=40, fill=GOLD, opacity=op2)
+    if op2 > 0.2:
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(layer).rectangle(
+            [W // 2 - 72, 244, W // 2 + 72, 247],
+            fill=(*GOLD, int(220 * op2)),
+        )
+        out = Image.alpha_composite(out.convert("RGBA"), layer).convert("RGB")
+    op3 = text_op(t, HOLD_END + 0.95, DUR - 0.4, DUR)
+    draw_type(out, ["עד הבית · הקישור בתגובה"], y=H - 160, size=36, fill=BONE, opacity=op3)
     return out
 
 
@@ -624,11 +667,22 @@ def make_cover(
     applied: Image.Image,
     after: Image.Image,
     men_pack: Image.Image,
-    women_cans: Image.Image,
+    women_pack: Image.Image,
 ) -> Image.Image:
     left = foam_hero(foam_photo, 1.2)
     mid = grade(cinematic_wash(cover_window(after, zoom=1.12, focus_x=0.5, focus_y=0.36), 0.55), 1.16, 0.98, 1.04)
-    right = product_outro(men_pack, women_cans, HOLD_END + 1.2)
+    # Cover right mirrors outro cards (full kits, clear margins)
+    right_bg = navy_field().convert("RGBA")
+    w_card = product_card(women_pack, 960, 700, pad=56)
+    m_card = product_card(men_pack, 960, 700, pad=56)
+    gap = 24
+    total = w_card.height + m_card.height + gap
+    y0 = (H - total) // 2
+    for card, y in ((w_card, y0), (m_card, y0 + w_card.height + gap)):
+        x = (W - card.width) // 2
+        right_bg.alpha_composite(_card_shadow(card.width, card.height), (x - 30, y - 8))
+        right_bg.alpha_composite(card, (x, y))
+    right = right_bg.convert("RGB")
     xs = np.arange(W, dtype=np.float32)
     m1 = np.clip((xs - W * 0.30) / 70.0, 0, 1)
     m2 = np.clip((xs - W * 0.64) / 70.0, 0, 1)
@@ -710,13 +764,13 @@ def main() -> None:
     applied = Image.open(ASSETS / "gen_foam_on_scalp.jpg").convert("RGB")
     before, after = prep_plates(before_raw, after_raw)
     applied = grade(applied, 1.08, 1.02, 1.02)
-    # Rogaine foam from the shop — men pack + women cans (no Member's Mark)
-    men_pack = punch_white(Image.open(ASSETS / "rogaine-foam-men.png").convert("RGB"), thresh=238)
-    women_cans = punch_white(Image.open(ASSETS / "rogaine-women-cans.jpg").convert("RGB"), thresh=236)
+    # Rogaine kits from the shop — full product cards (no punch cutouts)
+    men_pack = Image.open(ASSETS / "product-main.png").convert("RGB")
+    women_pack = Image.open(ASSETS / "product-main-women.png").convert("RGB")
 
     print(f"yt foam-weeks v9 · {N}f @{FPS} · dur={DUR}s", flush=True)
     for i in range(N):
-        frame = frame_at(i, foam_photo, foam_tex, before, applied, after, men_pack, women_cans)
+        frame = frame_at(i, foam_photo, foam_tex, before, applied, after, men_pack, women_pack)
         frame.save(FRAMES / f"f_{i:05d}.jpg", quality=93, optimize=True)
         if i % 60 == 0:
             print(f"  frame {i}/{N}", flush=True)
@@ -741,7 +795,7 @@ def main() -> None:
     )
     subprocess.run(["cp", str(compact), str(mp4)], check=True)
 
-    cover = make_cover(foam_photo, applied, after, men_pack, women_cans)
+    cover = make_cover(foam_photo, applied, after, men_pack, women_pack)
     cover_path = OUT / "MinoxShop_yt_foam_weeks_v9_COVER.jpg"
     cover.save(cover_path, quality=93, optimize=True)
 
