@@ -1,10 +1,10 @@
 # YouTube Shorts — carousel Reach slides (מצגת מפציצה · קהל קר)
 
 ## Download
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-rating-clear-75a4/public/social/yt-carousel-reach-slides.mp4
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides.mp4
 
 ## Cover
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-rating-clear-75a4/public/social/yt-carousel-reach-slides-cover.jpg
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides-cover.jpg
 
 ## Title
 ```
