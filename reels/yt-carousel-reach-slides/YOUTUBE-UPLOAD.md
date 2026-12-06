@@ -1,10 +1,10 @@
 # YouTube Shorts — carousel Reach slides (מצגת מפציצה · קהל קר)
 
 ## Download
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-rating-clear-75a4/public/social/yt-carousel-reach-slides.mp4
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides.mp4
 
 ## Cover
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-rating-clear-75a4/public/social/yt-carousel-reach-slides-cover.jpg
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides-cover.jpg
 
 ## Title
 ```
@@ -21,7 +21,7 @@ Rogaine מקורי מארה״ב — בקצף:
 גברים · מארז כפול 6 חודשים · ₪758 · נמכר ביותר
 נשים · פעם ביום · 4 חודשים · ₪400
 
-דירוג 4.8 מהאתר · משלוח עד הבית
+דירוג 4.7 מהאתר · משלוח עד הבית
 הקישור בתגובה · כתוב רוצה
 ```
 
@@ -34,8 +34,8 @@ https://www.minox-shop.co.il
 ```
 
 ## Notes
-- אורך ~14 שניות · Shorts אנכי 1080×1920 · **בלי סאונד** (Add sound ביוטיוב)
+- אורך ~13.4 שניות · Shorts אנכי 1080×1920 · **בלי סאונד** (Add sound ביוטיוב)
 - פתיחה בהוק המעוצב (לפני/אחרי) — בלי קרקפת גולמית
-- פאנץ׳ זהב בחיתוכים + כיתובים עם overshoot
-- כוכבים מצוירים + `דירוג 4.8 מתוך 5`
+- שקף ביקורות מעודכן מביקורות אמיתיות מהאתר (חיים ג. / שרון כ. / דניאל ל.)
+- כוכבים מצוירים + `דירוג 4.7 מתוך 5` (ממוצע חי מהאתר)
 - ציון יעד: ~9.2/10 בלי להרוס את ההתחלה
