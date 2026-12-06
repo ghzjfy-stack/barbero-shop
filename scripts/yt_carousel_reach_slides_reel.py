@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """YouTube Shorts — explosive Reach carousel presentation (cold audience).
 
-Full-bleed plates, hard-cut punches, kinetic Hebrew captions, VO + bed.
+Full-bleed plates, hard-cut punches, kinetic Hebrew captions, punchy music
+bed (no VO). Progress dots removed — they read as IG UI on YouTube.
 """
 
 from __future__ import annotations
 
 import shutil
 import subprocess
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -18,8 +20,6 @@ SLIDES_DIR = ROOT / "public" / "social" / "meta-content-pack"
 OUT_DIR = ROOT / "reels" / "yt-carousel-reach-slides"
 WORK = OUT_DIR / "out"
 PUBLIC = ROOT / "public" / "social"
-BED = ROOT / "reels" / "yt-foam-weeks-v19" / "out" / "bed.wav"
-VO_DIR = ROOT / "reels" / "yt-foam-weeks-v19" / "assets" / "vo"
 
 W, H, FPS = 1080, 1920, 30
 NAVY = (6, 14, 34)
@@ -38,7 +38,7 @@ BEATS: list[dict] = [
         "z1": 1.10,
         "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
         "gold": {0},
-        "flash": 0.9,
+        "flash": 0.95,
         "mode": "fill",
     },
     {
@@ -233,24 +233,6 @@ def draw_footer(im: Image.Image) -> Image.Image:
     return out.convert("RGB")
 
 
-def draw_progress(im: Image.Image, idx: int, n: int) -> Image.Image:
-    out = im.convert("RGBA")
-    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    d = ImageDraw.Draw(layer)
-    gap, r = 16, 7
-    total = n * (2 * r) + (n - 1) * gap
-    x = (W - total) // 2 + r
-    y = 48  # top — free of bottom captions/footer
-    for i in range(n):
-        if i == idx:
-            d.ellipse([x - r - 2, y - r - 2, x + r + 2, y + r + 2], fill=(*GOLD, 255))
-        else:
-            d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, 100))
-        x += 2 * r + gap
-    out = Image.alpha_composite(out, layer)
-    return out.convert("RGB")
-
-
 def draw_captions(
     im: Image.Image,
     lines: list[str],
@@ -312,10 +294,10 @@ def flash_white(im: Image.Image, amount: float) -> Image.Image:
 
 
 def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
+    del n  # kept for call-site compatibility
     src = Image.open(SLIDES_DIR / beat["src"]).convert("RGB")
     base = blurred_fill(src) if beat["mode"] == "fill" else card_on_navy(src)
     base = draw_footer(base)
-    base = draw_progress(base, idx, n)
 
     frames_dir = WORK / f"frames_{idx:02d}"
     if frames_dir.exists():
@@ -396,46 +378,99 @@ def concat_hard(clips: list[Path], dst: Path) -> None:
     )
 
 
-def build_audio(total: float, dst: Path) -> None:
-    """Bed + hook/alone/price VO stingers, ducked."""
-    vo_hook = VO_DIR / "01_hook.mp3"
-    vo_alone = VO_DIR / "02_alone.mp3"
-    vo_price = VO_DIR / "09_price.mp3"
-    # timeline: hook@0, alone@1.9, price@4.2
-    fc = (
-        f"[1:a]aresample=44100,volume=1.15,afade=t=in:st=0:d=0.05,afade=t=out:st=1.2:d=0.25[v0];"
-        f"[2:a]aresample=44100,volume=1.05,adelay=1900|1900,afade=t=out:st=1.6:d=0.3[v1];"
-        f"[3:a]aresample=44100,volume=1.1,adelay=4200|4200,afade=t=out:st=0.85:d=0.25[v2];"
-        f"[0:a]aresample=44100,volume=0.28,afade=t=in:st=0:d=0.4,afade=t=out:st={max(0.3, total - 1.1)}:d=1.0[bed];"
-        f"[bed][v0][v1][v2]amix=inputs=4:duration=first:dropout_transition=0:normalize=0[aout]"
+def write_punch_bed(total: float, wav_path: Path) -> Path:
+    """Interesting no-VO bed: dark pulse + cut hits + light melody."""
+    sr = 44100
+    n = int(sr * total)
+    t = np.arange(n, dtype=np.float64) / sr
+
+    # breathing dark pad
+    pad = (
+        0.045 * np.sin(2 * np.pi * 55 * t)
+        + 0.028 * np.sin(2 * np.pi * 82.5 * t)
+        + 0.018 * np.sin(2 * np.pi * 110 * t)
+    ) * (0.65 + 0.35 * np.sin(2 * np.pi * 0.22 * t))
+
+    # rhythmic pulse ~100 BPM
+    bpm = 100.0
+    beat = (t * bpm / 60.0) % 1.0
+    kick_env = np.exp(-beat * 14.0) * (beat < 0.35)
+    kick = kick_env * 0.22 * np.sin(2 * np.pi * (70 - 25 * beat) * t)
+    hat = ((beat > 0.48) & (beat < 0.56)).astype(np.float64) * 0.035 * np.sin(
+        2 * np.pi * 4200 * t
     )
+
+    # light suspense motif (minor)
+    motif = np.zeros(n, dtype=np.float64)
+    notes = [130.81, 155.56, 196.0, 233.08]  # C3 Eb3 G3 Bb3
+    for i, f0 in enumerate(notes):
+        start = 0.35 + i * 0.55
+        for rep in range(int(total / 2.4) + 1):
+            s = start + rep * 2.4
+            if s >= total:
+                break
+            idx0 = int(s * sr)
+            span = int(0.42 * sr)
+            if idx0 + span > n:
+                continue
+            tt = np.arange(span) / sr
+            env = np.sin(np.pi * np.clip(tt / 0.42, 0, 1)) ** 1.2
+            motif[idx0 : idx0 + span] += 0.05 * env * np.sin(2 * np.pi * f0 * tt)
+
+    audio = (pad + kick + hat + motif).astype(np.float32)
+
+    # hard cut thumps aligned to slide starts
+    t0 = 0.0
+    for beat_i, b in enumerate(BEATS):
+        idx = int(t0 * sr)
+        span = int(0.07 * sr)
+        if idx + span < n:
+            amp = 0.28 if beat_i == 0 else 0.18
+            freq = 95 if beat_i == 0 else (140 if beat_i % 2 else 88)
+            click = np.sin(2 * np.pi * freq * np.arange(span) / sr) * np.linspace(
+                amp, 0, span
+            )
+            audio[idx : idx + span] += click.astype(np.float32)
+        t0 += float(b["dur"])
+
+    # fade out
+    fade = int(1.1 * sr)
+    if fade < n:
+        audio[-fade:] *= np.linspace(1.0, 0.0, fade).astype(np.float32)
+    audio[: int(0.25 * sr)] *= np.linspace(0.0, 1.0, int(0.25 * sr)).astype(np.float32)
+
+    audio = np.clip(audio * 1.35, -0.92, 0.92)
+    wav_path.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(wav_path), "w") as wf:
+        wf.setnchannels(1)
+        wf.setsampwidth(2)
+        wf.setframerate(sr)
+        wf.writeframes((audio * 32767).astype(np.int16).tobytes())
+
+    # also write aac mix for mux convenience
+    aac = wav_path.with_suffix(".m4a")
     run(
         [
             "ffmpeg",
             "-y",
-            "-stream_loop",
-            "-1",
             "-i",
-            str(BED),
-            "-i",
-            str(vo_hook),
-            "-i",
-            str(vo_alone),
-            "-i",
-            str(vo_price),
-            "-filter_complex",
-            fc,
-            "-map",
-            "[aout]",
-            "-t",
-            str(total),
+            str(wav_path),
             "-c:a",
             "aac",
             "-b:a",
             "192k",
-            str(dst),
+            str(aac),
         ]
     )
+    return aac
+
+
+def build_audio(total: float, dst: Path) -> None:
+    """No VO — punchy custom bed only."""
+    wav = WORK / "punch_bed.wav"
+    aac = write_punch_bed(total, wav)
+    if Path(aac) != dst:
+        shutil.copy2(aac, dst)
 
 
 def mux(video: Path, audio: Path, dst: Path) -> None:
@@ -477,7 +512,6 @@ def main() -> None:
     # explosive cover = first frame with captions
     first = blurred_fill(Image.open(SLIDES_DIR / BEATS[0]["src"]))
     first = draw_footer(first)
-    first = draw_progress(first, 0, n)
     first = draw_captions(first, BEATS[0]["caps"], BEATS[0]["gold"], pop=1.0)
     first = zoom_punch(first, 0.35)
     first.save(cover, quality=94)
