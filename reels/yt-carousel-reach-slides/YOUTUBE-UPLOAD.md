@@ -1,10 +1,11 @@
 # YouTube Shorts — carousel Reach slides (מצגת מפציצה · קהל קר)
 
 ## Download
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides.mp4
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-yt-start-thumb-75a4/public/social/yt-carousel-reach-slides.mp4
 
 ## Cover
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-real-reviews-75a4/public/social/yt-carousel-reach-slides-cover.jpg
+אין קאבר מותאם ב־Shorts — הפריים הראשון הוא ההוק (לפני/אחרי + עצרו פה).
+(קובץ ייחוס אופציונלי): https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-yt-start-thumb-75a4/public/social/yt-carousel-reach-slides-cover.jpg
 
 ## Title
 ```
@@ -34,8 +35,7 @@ https://www.minox-shop.co.il
 ```
 
 ## Notes
-- אורך ~13.4 שניות · Shorts אנכי 1080×1920 · **בלי סאונד** (Add sound ביוטיוב)
-- פתיחה בהוק המעוצב (לפני/אחרי) — בלי קרקפת גולמית
-- שקף ביקורות מעודכן מביקורות אמיתיות מהאתר (חיים ג. / שרון כ. / דניאל ל.)
-- כוכבים מצוירים + `דירוג 4.7 מתוך 5` (ממוצע חי מהאתר)
-- ציון יעד: ~9.2/10 בלי להרוס את ההתחלה
+- אורך ~13.5 שניות · Shorts אנכי 1080×1920 · **בלי סאונד** (Add sound ביוטיוב)
+- **בלי קאבר מותאם** — הפריים הראשון = הוק מעוצב נקי (לפני/אחרי + עצרו פה), בלי פלאש זהב
+- שקף ביקורות אמיתיות מהאתר (חיים ג. / שרון כ. / דניאל ל.) · דירוג 4.7
+- ציון יעד: ~9.0–9.2/10
