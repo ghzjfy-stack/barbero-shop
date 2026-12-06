@@ -31,47 +31,23 @@ WHITE = (255, 255, 255)
 HE_BOLD = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
 HE_REG = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 
-ASSETS_V19 = ROOT / "reels" / "yt-foam-weeks-v19" / "assets"
-
-# Cold-max beats: real photo interrupt + drawn stars + snappier offers
+# Restored start: designed hook card first (no raw scalp interrupt).
+# Keep drawn stars + דירוג 4.8 + silent export.
 BEATS: list[dict] = [
     {
-        # real scalp interrupt (not a designed card) — stops cold scroll
-        "src": ASSETS_V19 / "scrub_before.jpg",
-        "dur": 1.15,
-        "z0": 1.00,
-        "z1": 1.14,
-        "caps": ["רואים קרקפת?", "זה לא נעלם לבד"],
-        "gold": {0},
-        "flash": 1.0,
-        "mode": "bleed",
-        "stars": False,
-    },
-    {
         "src": "carousel_R1_hook.jpg",
-        "dur": 2.05,
+        "dur": 2.35,
         "z0": 1.00,
-        "z1": 1.09,
-        "caps": ["עצרו פה", "לפני / אחרי כמה חודשים"],
+        "z1": 1.10,
+        "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
         "gold": {0},
-        "flash": 0.85,
+        "flash": 0.95,
         "mode": "fill",
         "stars": False,
     },
     {
-        "src": ASSETS_V19 / "scrub_foam_applied.jpg",
-        "dur": 1.45,
-        "z0": 1.06,
-        "z1": 1.00,
-        "caps": ["קצף מקורי", "Rogaine מקורי"],
-        "gold": {0},
-        "flash": 0.7,
-        "mode": "bleed",
-        "stars": False,
-    },
-    {
         "src": "carousel_R2_men.jpg",
-        "dur": 1.55,
+        "dur": 1.75,
         "z0": 1.08,
         "z1": 1.00,
         "caps": ["400 שח", "מארז גברים - 3 חודשים"],
@@ -82,7 +58,7 @@ BEATS: list[dict] = [
     },
     {
         "src": "carousel_R3_bestseller.jpg",
-        "dur": 1.85,
+        "dur": 1.95,
         "z0": 1.00,
         "z1": 1.09,
         "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
@@ -93,7 +69,7 @@ BEATS: list[dict] = [
     },
     {
         "src": "carousel_R3b_women.jpg",
-        "dur": 1.45,
+        "dur": 1.65,
         "z0": 1.07,
         "z1": 1.00,
         "caps": ["400 שח לנשים", "פעם ביום - 4 חודשים"],
@@ -104,7 +80,7 @@ BEATS: list[dict] = [
     },
     {
         "src": "carousel_R4_reviews.jpg",
-        "dur": 3.15,
+        "dur": 3.25,
         "z0": 1.00,
         "z1": 1.05,
         "caps": ["דירוג 4.8 מהאתר", "שינוי אמיתי אחרי 3 חודשים"],
@@ -115,12 +91,12 @@ BEATS: list[dict] = [
     },
     {
         "src": "carousel_R5_cta.jpg",
-        "dur": 2.55,
+        "dur": 2.65,
         "z0": 1.00,
-        "z1": 1.09,
-        "caps": ["כתבו רוצה עכשיו", "לינק בתגובה או באתר"],
+        "z1": 1.08,
+        "caps": ["כתבו רוצה", "לינק בתגובה או באתר"],
         "gold": {0},
-        "flash": 0.9,
+        "flash": 0.85,
         "mode": "fill",
         "stars": False,
     },
