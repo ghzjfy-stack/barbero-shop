@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """YouTube Shorts — explosive Reach carousel presentation (cold audience).
 
-Full-bleed plates, hard-cut punches, kinetic Hebrew captions, punchy music
-bed (no VO). Progress dots removed — they read as IG UI on YouTube.
+Full-bleed plates, hard-cut punches, kinetic Hebrew captions.
+Silent export (add YouTube Shorts music in editor). No VO / no bed.
+Progress dots removed — they read as IG UI on YouTube.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ BEATS: list[dict] = [
         "dur": 1.85,
         "z0": 1.08,
         "z1": 1.00,
-        "caps": ["₪400", "מארז גברים · 3 חודשים"],
+        "caps": ["400 שח", "מארז גברים - 3 חודשים"],
         "gold": {0},
         "flash": 0.6,
         "mode": "fill",
@@ -56,7 +57,7 @@ BEATS: list[dict] = [
         "dur": 2.05,
         "z0": 1.00,
         "z1": 1.09,
-        "caps": ["₪758 · נמכר ביותר", "חיסכון 240 ₪"],
+        "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
         "gold": {0, 1},
         "flash": 0.75,
         "mode": "fill",
@@ -66,7 +67,7 @@ BEATS: list[dict] = [
         "dur": 1.75,
         "z0": 1.07,
         "z1": 1.00,
-        "caps": ["₪400 לנשים", "פעם ביום · 4 חודשים"],
+        "caps": ["400 שח לנשים", "פעם ביום - 4 חודשים"],
         "gold": {0},
         "flash": 0.55,
         "mode": "fill",
@@ -86,7 +87,7 @@ BEATS: list[dict] = [
         "dur": 2.85,
         "z0": 1.00,
         "z1": 1.08,
-        "caps": ["כתבו רוצה", "לינק בתגובה / באתר"],
+        "caps": ["כתבו רוצה", "לינק בתגובה או באתר"],
         "gold": {0},
         "flash": 0.8,
         "mode": "fill",
@@ -225,7 +226,7 @@ def draw_footer(im: Image.Image) -> Image.Image:
     fnt = ImageFont.truetype(
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 30
     )
-    label = "MinoxShop  ·  minox-shop.co.il"
+    label = "MinoxShop  |  minox-shop.co.il"
     bb = d.textbbox((0, 0), label, font=fnt)
     tw = bb[2] - bb[0]
     d.text(((W - tw) // 2, H - 112), label, font=fnt, fill=(*GOLD, 245))
@@ -502,11 +503,22 @@ def main() -> None:
     clips = [render_beat_frames(b, i, n) for i, b in enumerate(BEATS)]
     body = WORK / "body.mp4"
     concat_hard(clips, body)
-    total = duration(body)
-    audio = WORK / "mix.m4a"
-    build_audio(total, audio)
     final = OUT_DIR / "MinoxShop_yt_carousel_reach_slides.mp4"
-    mux(body, audio, final)
+    # Silent master — add YouTube Shorts music in the upload editor
+    run(
+        [
+            "ffmpeg",
+            "-y",
+            "-i",
+            str(body),
+            "-an",
+            "-c:v",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(final),
+        ]
+    )
 
     cover = OUT_DIR / "MinoxShop_yt_carousel_reach_slides_COVER.jpg"
     # explosive cover = first frame with captions
