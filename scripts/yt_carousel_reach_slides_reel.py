@@ -36,9 +36,9 @@ HE_REG = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 BEATS: list[dict] = [
     {
         "src": "carousel_R1_hook.jpg",
-        "dur": 2.55,
+        "dur": 2.40,
         "z0": 1.00,
-        "z1": 1.12,
+        "z1": 1.15,
         "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
         "gold": {0},
         "flash": 1.0,
@@ -47,56 +47,56 @@ BEATS: list[dict] = [
     },
     {
         "src": "carousel_R2_men.jpg",
-        "dur": 1.70,
-        "z0": 1.09,
+        "dur": 1.65,
+        "z0": 1.12,
         "z1": 1.00,
         "caps": ["400 שח", "מארז גברים - 3 חודשים"],
         "gold": {0},
-        "flash": 0.7,
-        "mode": "fill",
-        "stars": False,
-    },
-    {
-        "src": "carousel_R3_bestseller.jpg",
-        "dur": 2.00,
-        "z0": 1.00,
-        "z1": 1.10,
-        "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
-        "gold": {0, 1},
         "flash": 0.85,
         "mode": "fill",
         "stars": False,
     },
     {
+        "src": "carousel_R3_bestseller.jpg",
+        "dur": 1.90,
+        "z0": 1.00,
+        "z1": 1.13,
+        "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
+        "gold": {0, 1},
+        "flash": 0.95,
+        "mode": "fill",
+        "stars": False,
+    },
+    {
         "src": "carousel_R3b_women.jpg",
-        "dur": 1.60,
-        "z0": 1.08,
+        "dur": 1.55,
+        "z0": 1.11,
         "z1": 1.00,
         "caps": ["400 שח לנשים", "פעם ביום - 4 חודשים"],
         "gold": {0},
-        "flash": 0.6,
+        "flash": 0.75,
         "mode": "fill",
         "stars": False,
     },
     {
         "src": "carousel_R4_reviews.jpg",
-        "dur": 3.40,
+        "dur": 3.20,
         "z0": 1.00,
-        "z1": 1.06,
+        "z1": 1.09,
         "caps": ["דירוג 4.8 מתוך 5", "שינוי אמיתי אחרי 3 חודשים"],
         "gold": {0},
-        "flash": 0.6,
+        "flash": 0.8,
         "mode": "card",
         "stars": True,
     },
     {
         "src": "carousel_R5_cta.jpg",
-        "dur": 2.80,
+        "dur": 2.70,
         "z0": 1.00,
-        "z1": 1.10,
+        "z1": 1.14,
         "caps": ["כתבו רוצה עכשיו", "לינק בתגובה או באתר"],
         "gold": {0},
-        "flash": 0.95,
+        "flash": 1.0,
         "mode": "fill",
         "stars": False,
         "pulse": True,
@@ -316,7 +316,7 @@ def draw_captions(
 def zoom_punch(im: Image.Image, amount: float) -> Image.Image:
     if amount <= 0.01:
         return im
-    z = 1.0 + 0.16 * amount
+    z = 1.0 + 0.20 * amount
     nw, nh = int(W * z), int(H * z)
     big = im.resize((nw, nh), Image.Resampling.LANCZOS)
     x0 = (nw - W) // 2
@@ -329,7 +329,7 @@ def flash_cut(im: Image.Image, amount: float) -> Image.Image:
     if amount <= 0.02:
         return im
     gold = Image.new("RGB", (W, H), GOLD)
-    return Image.blend(im, gold, min(0.55, amount * 0.65))
+    return Image.blend(im, gold, min(0.62, amount * 0.72))
 
 
 def resolve_src(beat: dict) -> Path:
@@ -370,15 +370,15 @@ def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
         y0 = max(0, (nh - H) // 2 - int(20 * (z - 1)))
         frame = big.crop((x0, y0, x0 + W, y0 + H))
 
-        # punch-in first 7 frames
-        punch = max(0.0, 1.0 - f / 7.0) * beat["flash"]
+        # punch-in first 6 frames
+        punch = max(0.0, 1.0 - f / 6.0) * beat["flash"]
         frame = zoom_punch(frame, punch)
         frame = flash_cut(frame, punch)
 
-        # captions pop in first 0.4s then hold; optional end pulse
-        pop = min(1.0, f / max(1, int(0.32 * FPS)))
-        if beat.get("pulse") and f > total - int(0.55 * FPS):
-            pop = 0.85 + 0.15 * abs(((total - f) % 8) / 4.0 - 1.0)
+        # captions pop in first 0.28s then hold; optional end pulse
+        pop = min(1.0, f / max(1, int(0.28 * FPS)))
+        if beat.get("pulse") and f > total - int(0.65 * FPS):
+            pop = 0.82 + 0.18 * abs(((total - f) % 7) / 3.5 - 1.0)
         frame = draw_captions(
             frame,
             beat["caps"],
