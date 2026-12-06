@@ -35,15 +35,17 @@ HE_REG = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 # Gains: gold cut flash, caption overshoot, clearer rating, stronger CTA.
 BEATS: list[dict] = [
     {
+        # Clean open = YouTube Shorts auto-thumbnail (no custom cover).
         "src": "carousel_R1_hook.jpg",
-        "dur": 2.40,
+        "dur": 2.55,
         "z0": 1.00,
-        "z1": 1.15,
+        "z1": 1.12,
         "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
         "gold": {0},
-        "flash": 1.0,
+        "flash": 0.0,  # no gold wash on start — thumb must read before/after
         "mode": "fill",
         "stars": False,
+        "thumb_hold": True,  # first ~0.45s: full captions, no punch
     },
     {
         "src": "carousel_R2_men.jpg",
@@ -370,13 +372,22 @@ def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
         y0 = max(0, (nh - H) // 2 - int(20 * (z - 1)))
         frame = big.crop((x0, y0, x0 + W, y0 + H))
 
-        # punch-in first 6 frames
-        punch = max(0.0, 1.0 - f / 6.0) * beat["flash"]
+        hold_n = int(0.45 * FPS) if beat.get("thumb_hold") else 0
+        if beat.get("thumb_hold") and f < hold_n:
+            # Thumbnail-safe open: sharp R1 + full captions, no flash/punch.
+            punch = 0.0
+            pop = 1.0
+        else:
+            # punch-in first 6 frames (after optional thumb hold)
+            local_f = f - hold_n
+            punch = max(0.0, 1.0 - local_f / 6.0) * beat["flash"]
+            pop = min(1.0, local_f / max(1, int(0.28 * FPS)))
+            if beat.get("thumb_hold"):
+                pop = 1.0  # keep hook text readable through the whole open
         frame = zoom_punch(frame, punch)
         frame = flash_cut(frame, punch)
 
-        # captions pop in first 0.28s then hold; optional end pulse
-        pop = min(1.0, f / max(1, int(0.28 * FPS)))
+        # optional end pulse on CTA
         if beat.get("pulse") and f > total - int(0.65 * FPS):
             pop = 0.82 + 0.18 * abs(((total - f) % 7) / 3.5 - 1.0)
         frame = draw_captions(
@@ -580,12 +591,11 @@ def main() -> None:
     )
 
     cover = OUT_DIR / "MinoxShop_yt_carousel_reach_slides_COVER.jpg"
-    # cover = hook card (clearer than raw scalp alone)
+    # Same as frame 0 — YouTube Shorts has no custom cover; start IS the thumb.
     hook = next(b for b in BEATS if str(b["src"]).endswith("carousel_R1_hook.jpg"))
     first = blurred_fill(Image.open(resolve_src(hook)))
     first = draw_footer(first)
     first = draw_captions(first, hook["caps"], hook["gold"], pop=1.0, stars=False)
-    first = zoom_punch(first, 0.35)
     first.save(cover, quality=94)
 
     shutil.copy2(final, PUBLIC / "yt-carousel-reach-slides.mp4")
