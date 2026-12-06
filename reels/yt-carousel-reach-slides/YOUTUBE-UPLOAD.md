@@ -1,4 +1,4 @@
-# YouTube Shorts — carousel Reach slides (מצגת)
+# YouTube Shorts — carousel Reach slides (מצגת מפציצה · קהל קר)
 
 ## Download
 https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-reach-slides-75a4/public/social/yt-carousel-reach-slides.mp4
@@ -8,7 +8,7 @@ https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-r
 
 ## Title
 ```
-רואה את הקרקפת? Rogaine מקורי · מחיר ברור
+עצרו · רואים קרקפת? זה לא נעלם לבד
 ```
 
 ## Description
@@ -34,6 +34,7 @@ https://www.minox-shop.co.il
 ```
 
 ## Notes
-- אורך ~18 שניות · Shorts אנכי 1080×1920
-- סדר: הוק → גברים → נמכר ביותר → נשים → ביקורות (ארוך יותר לקריאה) → CTA
-- מוזיקה רכה ברקע (בלי VO)
+- אורך ~14 שניות · Shorts אנכי 1080×1920
+- חיתוכים חדים + פלאש + כיתובים גדולים למטה (סאונד־אוף)
+- VO קצר על ההוק/מחיר + מוזיקת רקע
+- ציון יעד לקהל קר: ~8.0/10 (מצגת — לא ריל אדם)
