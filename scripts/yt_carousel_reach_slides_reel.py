@@ -31,74 +31,75 @@ WHITE = (255, 255, 255)
 HE_BOLD = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
 HE_REG = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 
-# Restored start: designed hook card first (no raw scalp interrupt).
-# Keep drawn stars + דירוג 4.8 + silent export.
+# 9.2 polish: keep designed 6-card start (no raw scalp).
+# Gains: gold cut flash, caption overshoot, clearer rating, stronger CTA.
 BEATS: list[dict] = [
     {
         "src": "carousel_R1_hook.jpg",
-        "dur": 2.35,
+        "dur": 2.55,
         "z0": 1.00,
-        "z1": 1.10,
+        "z1": 1.12,
         "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
         "gold": {0},
-        "flash": 0.95,
+        "flash": 1.0,
         "mode": "fill",
         "stars": False,
     },
     {
         "src": "carousel_R2_men.jpg",
-        "dur": 1.75,
-        "z0": 1.08,
+        "dur": 1.70,
+        "z0": 1.09,
         "z1": 1.00,
         "caps": ["400 שח", "מארז גברים - 3 חודשים"],
         "gold": {0},
-        "flash": 0.65,
+        "flash": 0.7,
         "mode": "fill",
         "stars": False,
     },
     {
         "src": "carousel_R3_bestseller.jpg",
-        "dur": 1.95,
+        "dur": 2.00,
         "z0": 1.00,
-        "z1": 1.09,
+        "z1": 1.10,
         "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
         "gold": {0, 1},
-        "flash": 0.8,
+        "flash": 0.85,
         "mode": "fill",
         "stars": False,
     },
     {
         "src": "carousel_R3b_women.jpg",
-        "dur": 1.65,
-        "z0": 1.07,
+        "dur": 1.60,
+        "z0": 1.08,
         "z1": 1.00,
         "caps": ["400 שח לנשים", "פעם ביום - 4 חודשים"],
         "gold": {0},
-        "flash": 0.55,
+        "flash": 0.6,
         "mode": "fill",
         "stars": False,
     },
     {
         "src": "carousel_R4_reviews.jpg",
-        "dur": 3.25,
+        "dur": 3.40,
         "z0": 1.00,
-        "z1": 1.05,
-        "caps": ["דירוג 4.8 מהאתר", "שינוי אמיתי אחרי 3 חודשים"],
+        "z1": 1.06,
+        "caps": ["דירוג 4.8 מתוך 5", "שינוי אמיתי אחרי 3 חודשים"],
         "gold": {0},
-        "flash": 0.55,
+        "flash": 0.6,
         "mode": "card",
         "stars": True,
     },
     {
         "src": "carousel_R5_cta.jpg",
-        "dur": 2.65,
+        "dur": 2.80,
         "z0": 1.00,
-        "z1": 1.08,
-        "caps": ["כתבו רוצה", "לינק בתגובה או באתר"],
+        "z1": 1.10,
+        "caps": ["כתבו רוצה עכשיו", "לינק בתגובה או באתר"],
         "gold": {0},
-        "flash": 0.85,
+        "flash": 0.95,
         "mode": "fill",
         "stars": False,
+        "pulse": True,
     },
 ]
 
@@ -269,25 +270,31 @@ def draw_captions(
     out = im.convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    scale = 0.9 + 0.12 * min(1.0, pop)
-    sizes = [int(76 * scale), int(50 * scale), int(46 * scale)]
-    line_h = [84, 60, 54]
-    star_h = 46 if stars else 0
-    plate_h = 36 + star_h + sum(line_h[min(i, 2)] for i in range(len(lines)))
+    # overshoot pop: 0→1.12→1.0
+    if pop < 0.55:
+        scale = 0.82 + 0.30 * (pop / 0.55)
+    else:
+        scale = 1.12 - 0.12 * min(1.0, (pop - 0.55) / 0.45)
+    sizes = [int(78 * scale), int(52 * scale), int(46 * scale)]
+    line_h = [86, 62, 54]
+    star_h = 52 if stars else 0
+    plate_h = 40 + star_h + sum(line_h[min(i, 2)] for i in range(len(lines)))
     top = H - 188 - plate_h
     d.rounded_rectangle(
-        [28, top, W - 28, top + plate_h],
-        radius=24,
-        fill=(0, 0, 0, int(185 + 45 * min(1.0, pop))),
-        outline=(*GOLD, 230),
+        [24, top, W - 24, top + plate_h],
+        radius=26,
+        fill=(0, 0, 0, int(190 + 45 * min(1.0, pop))),
+        outline=(*GOLD, 240),
         width=4,
     )
     y = top + 22
     if stars:
-        gap = 52
+        gap = 54
         x0 = W // 2 - 2 * gap
         for i in range(5):
-            draw_star(d, x0 + i * gap, y + 20, 18, (*GOLD, 255))
+            # 4 full + 5th slightly smaller = reads as 4.8
+            r = 20 if i < 4 else 16
+            draw_star(d, x0 + i * gap, y + 22, r, (*GOLD, 255))
         y += star_h
     for i, line in enumerate(lines):
         fnt = font(sizes[min(i, len(sizes) - 1)], bold=True)
@@ -309,7 +316,7 @@ def draw_captions(
 def zoom_punch(im: Image.Image, amount: float) -> Image.Image:
     if amount <= 0.01:
         return im
-    z = 1.0 + 0.14 * amount
+    z = 1.0 + 0.16 * amount
     nw, nh = int(W * z), int(H * z)
     big = im.resize((nw, nh), Image.Resampling.LANCZOS)
     x0 = (nw - W) // 2
@@ -317,11 +324,12 @@ def zoom_punch(im: Image.Image, amount: float) -> Image.Image:
     return big.crop((x0, y0, x0 + W, y0 + H))
 
 
-def flash_white(im: Image.Image, amount: float) -> Image.Image:
+def flash_cut(im: Image.Image, amount: float) -> Image.Image:
+    """Brand gold flash on hard cuts — snappier than white."""
     if amount <= 0.02:
         return im
-    white = Image.new("RGB", (W, H), (255, 255, 255))
-    return Image.blend(im, white, min(0.75, amount))
+    gold = Image.new("RGB", (W, H), GOLD)
+    return Image.blend(im, gold, min(0.55, amount * 0.65))
 
 
 def resolve_src(beat: dict) -> Path:
@@ -362,13 +370,15 @@ def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
         y0 = max(0, (nh - H) // 2 - int(20 * (z - 1)))
         frame = big.crop((x0, y0, x0 + W, y0 + H))
 
-        # punch-in first 6 frames
-        punch = max(0.0, 1.0 - f / 6.0) * beat["flash"]
+        # punch-in first 7 frames
+        punch = max(0.0, 1.0 - f / 7.0) * beat["flash"]
         frame = zoom_punch(frame, punch)
-        frame = flash_white(frame, punch * 0.55)
+        frame = flash_cut(frame, punch)
 
-        # captions pop in first 0.35s then hold
-        pop = min(1.0, f / max(1, int(0.28 * FPS)))
+        # captions pop in first 0.4s then hold; optional end pulse
+        pop = min(1.0, f / max(1, int(0.32 * FPS)))
+        if beat.get("pulse") and f > total - int(0.55 * FPS):
+            pop = 0.85 + 0.15 * abs(((total - f) % 8) / 4.0 - 1.0)
         frame = draw_captions(
             frame,
             beat["caps"],
