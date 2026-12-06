@@ -1,11 +1,11 @@
 # YouTube Shorts — carousel Reach slides (מצגת מפציצה · קהל קר)
 
 ## Download
-https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-yt-start-thumb-75a4/public/social/yt-carousel-reach-slides.mp4
+https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-no-ghost-text-75a4/public/social/yt-carousel-reach-slides.mp4
 
 ## Cover
 אין קאבר מותאם ב־Shorts — הפריים הראשון הוא ההוק (לפני/אחרי + עצרו פה).
-(קובץ ייחוס אופציונלי): https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-yt-start-thumb-75a4/public/social/yt-carousel-reach-slides-cover.jpg
+(קובץ ייחוס אופציונלי): https://raw.githubusercontent.com/ghzjfy-stack/barbero-shop/cursor/yt-carousel-no-ghost-text-75a4/public/social/yt-carousel-reach-slides-cover.jpg
 
 ## Title
 ```
@@ -36,6 +36,7 @@ https://www.minox-shop.co.il
 
 ## Notes
 - אורך ~13.5 שניות · Shorts אנכי 1080×1920 · **בלי סאונד** (Add sound ביוטיוב)
+- רקע כהה נקי (בלי מלל רפאים מהכרטיסייה)
 - **בלי קאבר מותאם** — הפריים הראשון = הוק מעוצב נקי (לפני/אחרי + עצרו פה), בלי פלאש זהב
 - שקף ביקורות אמיתיות מהאתר (חיים ג. / שרון כ. / דניאל ל.) · דירוג 4.7
 - ציון יעד: ~9.0–9.2/10

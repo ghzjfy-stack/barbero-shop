@@ -163,12 +163,20 @@ def text_w(draw: ImageDraw.ImageDraw, text: str, fnt: ImageFont.ImageFont) -> in
 
 
 def blurred_fill(src: Image.Image) -> Image.Image:
-    """Full-bleed photo: blurred cover bg + sharp contain card."""
-    cover = ImageOps.fit(src.convert("RGB"), (W, H), centering=(0.5, 0.42))
-    bg = cover.filter(ImageFilter.GaussianBlur(28))
-    # darken
-    arr = np.asarray(bg).astype(np.float32) * 0.42
-    bg = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+    """Sharp card on clean navy — never blur the slide itself (ghost Hebrew)."""
+    # Solid navy gradient bg (no blurred text bleed from the square creative).
+    bg = Image.new("RGB", (W, H), NAVY)
+    d = ImageDraw.Draw(bg)
+    for y in range(H):
+        t = y / H
+        d.line(
+            [(0, y), (W, y)],
+            fill=(
+                int(NAVY[0] + 10 * t),
+                int(NAVY[1] + 14 * t),
+                int(NAVY[2] + 22 * t),
+            ),
+        )
     card = ImageOps.contain(src.convert("RGB"), (1040, 1040))
     x0 = (W - card.width) // 2
     y0 = (H - card.height) // 2 - 70
