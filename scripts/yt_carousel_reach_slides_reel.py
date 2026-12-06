@@ -8,6 +8,7 @@ Progress dots removed — they read as IG UI on YouTube.
 
 from __future__ import annotations
 
+import math
 import shutil
 import subprocess
 import wave
@@ -30,67 +31,98 @@ WHITE = (255, 255, 255)
 HE_BOLD = "/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf"
 HE_REG = "/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf"
 
-# beat: (src, dur, z0, z1, caption_lines, caption_gold_idx, flash)
+ASSETS_V19 = ROOT / "reels" / "yt-foam-weeks-v19" / "assets"
+
+# Cold-max beats: real photo interrupt + drawn stars + snappier offers
 BEATS: list[dict] = [
     {
-        "src": "carousel_R1_hook.jpg",
-        "dur": 2.15,
+        # real scalp interrupt (not a designed card) — stops cold scroll
+        "src": ASSETS_V19 / "scrub_before.jpg",
+        "dur": 1.15,
         "z0": 1.00,
-        "z1": 1.10,
-        "caps": ["עצרו פה", "רואים קרקפת? זה לא נעלם לבד"],
+        "z1": 1.14,
+        "caps": ["רואים קרקפת?", "זה לא נעלם לבד"],
         "gold": {0},
-        "flash": 0.95,
+        "flash": 1.0,
+        "mode": "bleed",
+        "stars": False,
+    },
+    {
+        "src": "carousel_R1_hook.jpg",
+        "dur": 2.05,
+        "z0": 1.00,
+        "z1": 1.09,
+        "caps": ["עצרו פה", "לפני / אחרי כמה חודשים"],
+        "gold": {0},
+        "flash": 0.85,
         "mode": "fill",
+        "stars": False,
+    },
+    {
+        "src": ASSETS_V19 / "scrub_foam_applied.jpg",
+        "dur": 1.45,
+        "z0": 1.06,
+        "z1": 1.00,
+        "caps": ["קצף מקורי", "Rogaine מקורי"],
+        "gold": {0},
+        "flash": 0.7,
+        "mode": "bleed",
+        "stars": False,
     },
     {
         "src": "carousel_R2_men.jpg",
-        "dur": 1.85,
+        "dur": 1.55,
         "z0": 1.08,
         "z1": 1.00,
         "caps": ["400 שח", "מארז גברים - 3 חודשים"],
         "gold": {0},
-        "flash": 0.6,
+        "flash": 0.65,
         "mode": "fill",
+        "stars": False,
     },
     {
         "src": "carousel_R3_bestseller.jpg",
-        "dur": 2.05,
+        "dur": 1.85,
         "z0": 1.00,
         "z1": 1.09,
         "caps": ["758 שח - נמכר ביותר", "חיסכון 240 שח"],
         "gold": {0, 1},
-        "flash": 0.75,
+        "flash": 0.8,
         "mode": "fill",
+        "stars": False,
     },
     {
         "src": "carousel_R3b_women.jpg",
-        "dur": 1.75,
+        "dur": 1.45,
         "z0": 1.07,
         "z1": 1.00,
         "caps": ["400 שח לנשים", "פעם ביום - 4 חודשים"],
         "gold": {0},
         "flash": 0.55,
         "mode": "fill",
+        "stars": False,
     },
     {
         "src": "carousel_R4_reviews.jpg",
-        "dur": 3.35,
+        "dur": 3.15,
         "z0": 1.00,
         "z1": 1.05,
         "caps": ["דירוג 4.8 מהאתר", "שינוי אמיתי אחרי 3 חודשים"],
         "gold": {0},
-        "flash": 0.5,
+        "flash": 0.55,
         "mode": "card",
+        "stars": True,
     },
     {
         "src": "carousel_R5_cta.jpg",
-        "dur": 2.85,
+        "dur": 2.55,
         "z0": 1.00,
-        "z1": 1.08,
-        "caps": ["כתבו רוצה", "לינק בתגובה או באתר"],
+        "z1": 1.09,
+        "caps": ["כתבו רוצה עכשיו", "לינק בתגובה או באתר"],
         "gold": {0},
-        "flash": 0.8,
+        "flash": 0.9,
         "mode": "fill",
+        "stars": False,
     },
 ]
 
@@ -182,6 +214,11 @@ def blurred_fill(src: Image.Image) -> Image.Image:
     return out.convert("RGB")
 
 
+def full_bleed(src: Image.Image) -> Image.Image:
+    """Edge-to-edge cover crop — native Shorts feel."""
+    return ImageOps.fit(src.convert("RGB"), (W, H), centering=(0.5, 0.38))
+
+
 def card_on_navy(src: Image.Image) -> Image.Image:
     canvas = Image.new("RGB", (W, H), NAVY)
     draw = ImageDraw.Draw(canvas)
@@ -234,31 +271,48 @@ def draw_footer(im: Image.Image) -> Image.Image:
     return out.convert("RGB")
 
 
+def draw_star(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, fill) -> None:
+    """Vector gold star — never tofu."""
+    pts = []
+    for i in range(10):
+        ang = -math.pi / 2 + i * math.pi / 5
+        rad = r if i % 2 == 0 else r * 0.42
+        pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
+    d.polygon(pts, fill=fill)
+
+
 def draw_captions(
     im: Image.Image,
     lines: list[str],
     gold_idx: set[int],
     *,
     pop: float,
+    stars: bool = False,
 ) -> Image.Image:
     """Bottom punch captions (above footer) — sound-off, no header clash."""
     out = im.convert("RGBA")
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    scale = 0.88 + 0.12 * min(1.0, pop)
-    sizes = [int(68 * scale), int(48 * scale), int(44 * scale)]
-    line_h = [78, 58, 54]
-    plate_h = 36 + sum(line_h[min(i, 2)] for i in range(len(lines)))
+    scale = 0.9 + 0.12 * min(1.0, pop)
+    sizes = [int(76 * scale), int(50 * scale), int(46 * scale)]
+    line_h = [84, 60, 54]
+    star_h = 46 if stars else 0
+    plate_h = 36 + star_h + sum(line_h[min(i, 2)] for i in range(len(lines)))
     top = H - 188 - plate_h
-    # gold edge bar
     d.rounded_rectangle(
-        [36, top, W - 36, top + plate_h],
+        [28, top, W - 28, top + plate_h],
         radius=24,
-        fill=(0, 0, 0, int(175 + 50 * min(1.0, pop))),
-        outline=(*GOLD, 220),
-        width=3,
+        fill=(0, 0, 0, int(185 + 45 * min(1.0, pop))),
+        outline=(*GOLD, 230),
+        width=4,
     )
-    y = top + 28
+    y = top + 22
+    if stars:
+        gap = 52
+        x0 = W // 2 - 2 * gap
+        for i in range(5):
+            draw_star(d, x0 + i * gap, y + 20, 18, (*GOLD, 255))
+        y += star_h
     for i, line in enumerate(lines):
         fnt = font(sizes[min(i, len(sizes) - 1)], bold=True)
         col = GOLD if i in gold_idx else WHITE
@@ -294,10 +348,23 @@ def flash_white(im: Image.Image, amount: float) -> Image.Image:
     return Image.blend(im, white, min(0.75, amount))
 
 
+def resolve_src(beat: dict) -> Path:
+    src = beat["src"]
+    if isinstance(src, Path):
+        return src
+    return SLIDES_DIR / src
+
+
 def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
     del n  # kept for call-site compatibility
-    src = Image.open(SLIDES_DIR / beat["src"]).convert("RGB")
-    base = blurred_fill(src) if beat["mode"] == "fill" else card_on_navy(src)
+    src = Image.open(resolve_src(beat)).convert("RGB")
+    mode = beat["mode"]
+    if mode == "bleed":
+        base = full_bleed(src)
+    elif mode == "fill":
+        base = blurred_fill(src)
+    else:
+        base = card_on_navy(src)
     base = draw_footer(base)
 
     frames_dir = WORK / f"frames_{idx:02d}"
@@ -326,7 +393,13 @@ def render_beat_frames(beat: dict, idx: int, n: int) -> Path:
 
         # captions pop in first 0.35s then hold
         pop = min(1.0, f / max(1, int(0.28 * FPS)))
-        frame = draw_captions(frame, beat["caps"], beat["gold"], pop=pop)
+        frame = draw_captions(
+            frame,
+            beat["caps"],
+            beat["gold"],
+            pop=pop,
+            stars=bool(beat.get("stars")),
+        )
 
         frame.save(frames_dir / f"f_{f:04d}.jpg", quality=93)
 
@@ -521,10 +594,11 @@ def main() -> None:
     )
 
     cover = OUT_DIR / "MinoxShop_yt_carousel_reach_slides_COVER.jpg"
-    # explosive cover = first frame with captions
-    first = blurred_fill(Image.open(SLIDES_DIR / BEATS[0]["src"]))
+    # cover = hook card (clearer than raw scalp alone)
+    hook = next(b for b in BEATS if str(b["src"]).endswith("carousel_R1_hook.jpg"))
+    first = blurred_fill(Image.open(resolve_src(hook)))
     first = draw_footer(first)
-    first = draw_captions(first, BEATS[0]["caps"], BEATS[0]["gold"], pop=1.0)
+    first = draw_captions(first, hook["caps"], hook["gold"], pop=1.0, stars=False)
     first = zoom_punch(first, 0.35)
     first.save(cover, quality=94)
 
