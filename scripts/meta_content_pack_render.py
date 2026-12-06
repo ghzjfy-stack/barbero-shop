@@ -226,6 +226,48 @@ def main():
     )
     story(["לגברים", "פעמיים ביום"], men, "₪400", "story_men.jpg")
     story(["לנשים", "פעם ביום"], women, "₪400", "story_women.jpg")
+
+    # Sellers carousel (site: rogaine-double-man = נמכר ביותר)
+    # Prefer live HQ assets under /tmp/minox-creatives-hq when present.
+    hq = Path("/tmp/minox-creatives-hq")
+    men_hq = hq / "product-main.png" if (hq / "product-main.png").exists() else men
+    women_hq = (
+        hq / "product-main-women.png" if (hq / "product-main-women.png").exists() else women
+    )
+    men6 = hq / "rogaine-foam-man-6cans.jpg"
+    if not men6.exists():
+        men6 = men_alt
+    slide(
+        ["רואה את הקרקפת?"],
+        men_hq,
+        ["זה לא נעלם לבד", "סט Rogaine מקורי לגברים"],
+        "₪400",
+        "מארז בסיסי · 3 חודשים",
+        name="carousel_S1_men.jpg",
+    )
+    slide(
+        ["הכי נמכר אצלנו"],
+        men6,
+        ["מארז כפול לגברים · 6 חודשים", "חיסכון של 240₪"],
+        "₪758",
+        "נמכר ביותר",
+        name="carousel_S2_bestseller.jpg",
+    )
+    slide(
+        ["וגם לנשים"],
+        women_hq,
+        ["פעם ביום · 4 חודשים", "אותו מחיר כמו לגברים"],
+        "₪400",
+        "מארז בסיסי לנשים",
+        name="carousel_S3_women.jpg",
+    )
+    slide(
+        ["מקורי מארה״ב"],
+        men_hq,
+        ["משלוח עד הבית עם שליח", "כתבו רוצה בוואטסאפ"],
+        badge="MinoxShop",
+        name="carousel_S4_cta.jpg",
+    )
     print("DONE", OUT)
 
 
