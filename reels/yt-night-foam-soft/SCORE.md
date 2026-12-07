@@ -1,9 +1,7 @@
-# Score — soft night foam ritual
+# Score target — soft night foam 9.5
 
-Different from women-foam v18 shed ladder (no pillow / brush-clump / hand shed).
-
-- Premium lifestyle: **8/10** (live soft comb + foam beauty + women apply)
-- Offer clarity: **8.5/10**
-- Differentiation vs uploaded shed reel: **yes**
-
-Ship for upload today.
+Fixes vs prior:
+- Removed crown/MPB plates that read male
+- Women-clear beats: blonde comb → foam → long-hair ritual → urgency → CTA
+- Stronger sales Hebrew
+- Bigger MinoxShop logo on lifestyle + CTA

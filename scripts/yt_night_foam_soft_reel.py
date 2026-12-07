@@ -317,14 +317,14 @@ def pretty_price(im, y, alpha=255):
     return sy + pill_h
 
 
-def apply_logo(im, t, y=24, size=68):
+def apply_logo(im, t, y=24, size=96, alpha_scale=1.0):
     path = ASSETS / "main-logo.png"
     if not path.exists():
         return im
     logo = Image.open(path).convert("RGBA")
     s = size / max(logo.size)
     logo = logo.resize((max(1, int(logo.size[0] * s)), max(1, int(logo.size[1] * s))), Image.Resampling.LANCZOS)
-    a = int(255 * ease_out(min(1.0, t / 0.3)))
+    a = int(255 * ease_out(min(1.0, max(0.0, t) / 0.28)) * alpha_scale)
     if a < 255:
         logo = logo.copy()
         logo.putalpha(logo.split()[-1].point(lambda v: int(v * a / 255)))
@@ -337,17 +337,15 @@ def load_assets():
     return {
         "brush_frames": [Image.open(p).convert("RGB") for p in brush],
         "dollop": Image.open(ASSETS / "foam_dollop_photo.jpg").convert("RGB"),
-        "foam": Image.open(ASSETS / "women_apply.jpg").convert("RGB"),
-        "melt": Image.open(ASSETS / "ritual_scalp_foam.jpg").convert("RGB"),
-        "after": Image.open(ASSETS / "women_part.jpg").convert("RGB"),
+        "hair": Image.open(ASSETS / "women_hands_hair.jpg").convert("RGB"),
         "product": Image.open(ASSETS / "product_cut.png").convert("RGBA"),
     }
 
 
-def lifestyle_line(im, line, local, y=1340):
+def lifestyle_line(im, line, local, y=1340, size=46):
     bottom_scrim(im, 1160, 1.0)
     a = int(255 * ease_out(min(1.0, local / 0.14)))
-    text_c(im, line, y, 46, WHITE, a, shadow=8)
+    text_c(im, line, y, size, WHITE, a, shadow=8)
     if a > 40:
         gold_rule(im, y + 90, int(170 * ease_out(min(1.0, (local - 0.08) / 0.18))), a)
     return im
@@ -356,71 +354,71 @@ def lifestyle_line(im, line, local, y=1340):
 def frame_at(i, A):
     t = i / FPS
 
-    # 1) LIVE soft comb — cinematic, not shed stills
-    if t < 2.6:
-        local = t / 2.6
+    # 1) LIVE blonde woman comb — crop toward face/hair (less hand)
+    if t < 2.5:
+        local = t / 2.5
         frames = A["brush_frames"]
-        idx = min(len(frames) - 1, int(local * (len(frames) - 1)))
-        im = frames[idx].convert("RGBA")
-        if im.size != (W, H):
-            im = cover_fit(im, 1.02, 0.5, 0.42)
-        im = grade_warm(im, 0.18)
-        return lifestyle_line(im, "רגע לפני השינה", max(0.15, local))
+        idx = min(len(frames) - 1, int(0.15 * len(frames) + local * 0.7 * (len(frames) - 1)))
+        im = cover_fit(frames[idx], zoom=1.12 + 0.04 * local, fx=0.42, fy=0.58)
+        im = grade_warm(im, 0.2)
+        im = lifestyle_line(im, "רגע לפני השינה", max(0.15, local))
+        return apply_logo(im, t - 0.35, y=36, size=78, alpha_scale=0.88)
 
-    # 2) foam beauty close-up
-    if t < 4.8:
-        local = (t - 2.6) / 2.2
+    # 2) foam beauty — sales benefit
+    if t < 4.7:
+        local = (t - 2.5) / 2.2
         im = kenburns(A["dollop"], local, 1.08, 1.2, 0.5, 0.5, 0.48, 0.42)
-        # keep dollop rich on near-black plate
         arr = np.array(im).astype(np.float32)
-        # vignette slightly
         yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
         r = np.sqrt(((xx - W / 2) / (W * 0.7)) ** 2 + ((yy - H / 2) / (H * 0.75)) ** 2)
         arr *= np.clip(1.05 - 0.35 * r, 0.55, 1.0)[:, :, None]
         im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
-        return lifestyle_line(im, "קצף שמתמוסס", local, y=1360)
+        im = lifestyle_line(im, "הקצף שעוצר את הנשירה", local, y=1340, size=42)
+        return apply_logo(im, t - 2.5, y=36, size=78, alpha_scale=0.9)
 
-    # 3) apply ritual
-    if t < 7.4:
-        local = (t - 4.8) / 2.6
-        im = kenburns(A["foam"], local, 1.05, 1.14, 0.5, 0.52, 0.4, 0.48)
-        im = grade_warm(im, 0.1)
-        return lifestyle_line(im, "מריחה אחת — ולישון", local)
+    # 3) clearly feminine long-hair ritual (NO crown/MPB plates)
+    if t < 7.2:
+        local = (t - 4.7) / 2.5
+        im = kenburns(A["hair"], local, 1.04, 1.12, 0.5, 0.52, 0.38, 0.46)
+        im = grade_warm(im, 0.12)
+        im = lifestyle_line(im, "מריחה אחת ביום — ודי", local, size=44)
+        return apply_logo(im, t - 4.7, y=36, size=78, alpha_scale=0.9)
 
-    # 4) soft hope / after texture
-    if t < 9.2:
-        local = (t - 7.4) / 1.8
-        a = kenburns(A["melt"], local, 1.06, 1.12, 0.5, 0.5, 0.45, 0.42)
-        aa = np.array(a).astype(np.float32)
-        bb = np.array(cover_fit(A["after"], 1.1 + 0.04 * local, 0.5, 0.42)).astype(np.float32)
-        mix = ease_in_out(local)
-        im = Image.fromarray(np.clip(aa * (1 - mix * 0.55) + bb * (mix * 0.55), 0, 255).astype(np.uint8), "RGBA")
-        im = grade_warm(im, 0.08)
-        bottom_scrim(im, 1200, 0.95)
-        ta = int(255 * ease_out(min(1.0, local / 0.16)))
-        text_c(im, "כל לילה", 1300, 44, WHITE, ta, shadow=7)
-        text_c(im, "אותו טקס", 1370, 44, WHITE, ta, shadow=7)
+    # 4) urgency bridge on soft dark — still women hair underneath
+    if t < 9.0:
+        local = (t - 7.2) / 1.8
+        im = kenburns(A["hair"], 0.85 + 0.15 * local, 1.1, 1.16, 0.5, 0.5, 0.42, 0.4)
+        arr = np.array(im).astype(np.float32)
+        gray = arr.mean(axis=2, keepdims=True)
+        arr = arr * 0.55 + gray * 0.45
+        arr[:, :, 2] = np.clip(arr[:, :, 2] + 10, 0, 255)
+        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGBA")
+        bottom_scrim(im, 1100, 1.0)
+        dusk_veil(im, 0.22)
+        ta = int(255 * ease_out(min(1.0, local / 0.14)))
+        text_c(im, "לפני שהקרקפת", 1260, 46, WHITE, ta, shadow=7)
+        text_c(im, "מתרחבת", 1340, 46, WHITE, ta, shadow=7)
         if ta > 40:
-            gold_rule(im, 1455, int(180 * ease_out(min(1.0, (local - 0.1) / 0.2))), ta)
-        return im
+            gold_rule(im, 1435, int(190 * ease_out(min(1.0, (local - 0.1) / 0.2))), ta)
+        return apply_logo(im, t - 7.2, y=36, size=78, alpha_scale=0.92)
 
-    # 5) cream product CTA
-    local = (t - 9.2) / 4.3
+    # 5) cream product CTA — bigger logo, stronger CTA
+    local = (t - 9.0) / 4.5
     im = cream_field(0.05 + 0.02 * math.sin(local * math.pi))
-    dusk_veil(im, max(0.0, 1.0 - local / 0.28) * 0.35)
+    dusk_veil(im, max(0.0, 1.0 - local / 0.28) * 0.32)
 
     ta = int(255 * ease_out(min(1.0, max(0.0, (local - 0.04) / 0.14))))
-    text_c(im, "קצף 5% לנשים", 170, 44, INK, ta, shadow=3)
-    gold_rule(im, 235, int(150 * ease_out(min(1.0, max(0.0, (local - 0.06) / 0.14)))), ta)
-    text_c(im, "מארז כפול ל־8 חודשים", 262, 28, MUTED, int(ta * 0.95), shadow=2)
-    soft_chip(im, "מריחה אחת ביום", 304, ease_out(min(1.0, max(0.0, (local - 0.12) / 0.14))), (255, 255, 255), (120, 70, 70), 22)
-    soft_chip(im, "בלי ריח לוואי", 356, ease_out(min(1.0, max(0.0, (local - 0.2) / 0.14))), (255, 252, 246), (120, 70, 70), 20)
+    text_c(im, "קצף 5% לנשים", 155, 46, INK, ta, shadow=3)
+    gold_rule(im, 222, int(160 * ease_out(min(1.0, max(0.0, (local - 0.06) / 0.14)))), ta)
+    text_c(im, "מארז כפול ל־8 חודשים", 250, 28, MUTED, int(ta * 0.95), shadow=2)
+    soft_chip(im, "מריחה אחת ביום", 294, ease_out(min(1.0, max(0.0, (local - 0.12) / 0.14))), (255, 255, 255), (120, 70, 70), 22)
+    soft_chip(im, "בלי ריח לוואי", 346, ease_out(min(1.0, max(0.0, (local - 0.2) / 0.14))), (255, 252, 246), (120, 70, 70), 20)
 
     pop = max(0.0, min(1.0, ease_out_back(min(1.0, max(0.0, (local - 0.08) / 0.22)))))
     dbl = A["product"]
     float_y = int(5 * math.sin(max(0.0, local - 0.2) * math.pi * 2.0))
     breathe = 1.0 + 0.014 * math.sin(max(0.0, local - 0.25) * math.pi * 1.6)
-    ps = (0.56 + 0.08 * pop) * breathe
+    ps = (0.54 + 0.08 * pop) * breathe
     pw = max(1, int(dbl.size[0] * ps))
     ph = max(1, int(dbl.size[1] * ps))
     pp = dbl.resize((pw, ph), Image.Resampling.LANCZOS)
@@ -437,18 +435,18 @@ def frame_at(i, A):
         diagonal_shine(im, px, py, pw, ph, (local * 1.1) % 1.0)
 
     pack_bottom = py + ph
-    if local > 0.34:
-        pa = int(255 * ease_out(min(1.0, (local - 0.34) / 0.12)))
-        bottom = pretty_price(im, max(pack_bottom + 14, 980), pa)
-        if local > 0.52:
-            c2 = ease_out(min(1.0, (local - 0.52) / 0.14))
-            pulse = 1.0 + 0.05 * math.sin(max(0, local - 0.55) * math.pi * 2.3)
-            label = "למארז הכפול"
-            f = font(36, True, True)
+    if local > 0.32:
+        pa = int(255 * ease_out(min(1.0, (local - 0.32) / 0.12)))
+        bottom = pretty_price(im, max(pack_bottom + 12, 960), pa)
+        if local > 0.48:
+            c2 = ease_out(min(1.0, (local - 0.48) / 0.14))
+            pulse = 1.0 + 0.055 * math.sin(max(0, local - 0.5) * math.pi * 2.3)
+            label = "הזמיני עכשיו"
+            f = font(38, True, True)
             bb = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), label, font=f, language="he")
             tw, th = bb[2] - bb[0], bb[3] - bb[1]
-            pw2, ph2 = int((tw + 80) * pulse), int((th + 32) * pulse)
-            btn_y = bottom + 34
+            pw2, ph2 = int((tw + 88) * pulse), int((th + 34) * pulse)
+            btn_y = bottom + 30
             btn = Image.new("RGBA", (pw2, ph2), (0, 0, 0, 0))
             ImageDraw.Draw(btn).rounded_rectangle(
                 [0, 0, pw2 - 1, ph2 - 1], ph2 // 2, fill=NAVY + (int(250 * c2),)
@@ -461,45 +459,46 @@ def frame_at(i, A):
                 language="he",
             )
             im.alpha_composite(btn, ((W - pw2) // 2, btn_y))
-            text_c(im, "רגע לפני השינה", btn_y + ph2 + 26, 28, (120, 50, 48), int(240 * c2), shadow=2)
-            text_c(im, "minox-shop.co.il", btn_y + ph2 + 68, 24, MUTED, int(220 * c2), lat=True, shadow=2)
+            text_c(im, "לפני שהנשירה מחמירה", btn_y + ph2 + 24, 28, (120, 50, 48), int(245 * c2), shadow=2)
+            text_c(im, "minox-shop.co.il", btn_y + ph2 + 66, 24, MUTED, int(220 * c2), lat=True, shadow=2)
 
-    im = apply_logo(im, t - 9.2, y=22, size=66)
+    im = apply_logo(im, t - 9.0, y=18, size=110, alpha_scale=1.0)
     return im
 
 
 def build_cover(A):
     frames = A["brush_frames"]
-    im = frames[min(18, len(frames) - 1)].convert("RGBA")
-    if im.size != (W, H):
-        im = cover_fit(im, 1.04, 0.5, 0.42)
-    im = grade_warm(im, 0.2)
+    im = cover_fit(frames[min(22, len(frames) - 1)], zoom=1.14, fx=0.42, fy=0.58)
+    im = grade_warm(im, 0.22)
     bottom_scrim(im, 1120, 1.0)
-    text_c(im, "רגע לפני השינה", 1240, 48, WHITE, 255, shadow=8)
-    gold_rule(im, 1335, 180, 255)
-    text_c(im, "קצף 5% לנשים", 1375, 30, (250, 240, 220), 255, shadow=3)
+    text_c(im, "רגע לפני השינה", 1220, 48, WHITE, 255, shadow=8)
+    gold_rule(im, 1315, 180, 255)
+    text_c(im, "קצף 5% לנשים", 1355, 30, (250, 240, 220), 255, shadow=3)
+    im = apply_logo(im, 2.0, y=36, size=90, alpha_scale=1.0)
     return im.convert("RGB")
 
 
 def write_pack():
     caption = f"""רגע לפני השינה.
-קצף שמתמוסס.
-מריחה אחת — ולישון.
-כל לילה. אותו טקס.
+הקצף שעוצר את הנשירה.
+מריחה אחת ביום — ודי.
+לפני שהקרקפת מתרחבת.
 
 קצף Rogaine 5% לנשים — מארז כפול ל־8 חודשים · ₪{PRICE} (חיסכון ₪{PRICE_SAVE})
 בלי ריח לוואי.
 
+הזמיני עכשיו — לפני שהנשירה מחמירה
 {PRODUCT_URL}
 
 #מינוקסידיל #Rogaine #נשירתשיער #MinoxShop #קצף #לפניהשינה
 """.strip() + "\n"
 
     (OUT / "CAPTION_he.txt").write_text(caption, encoding="utf-8")
-    vid = "https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/yt-night-foam-soft-75a4/exports/MinoxShop-yt-night-foam-soft.mp4"
-    cov = "https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/yt-night-foam-soft-75a4/exports/MinoxShop-yt-night-foam-soft-COVER.jpg"
+    branch = "cursor/yt-night-foam-soft-95-75a4"
+    vid = f"https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@{branch}/exports/MinoxShop-yt-night-foam-soft.mp4"
+    cov = f"https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@{branch}/exports/MinoxShop-yt-night-foam-soft-COVER.jpg"
     (OUT / "DOWNLOAD.md").write_text(
-        f"""# הורדה — soft night foam ritual
+        f"""# הורדה — soft night foam ritual 9.5
 
 **וידאו:**  
 {vid}
@@ -512,9 +511,9 @@ def write_pack():
         encoding="utf-8",
     )
     (OUT / "YOUTUBE-UPLOAD.md").write_text(
-        f"""# YT Shorts — soft night foam ritual
+        f"""# YT Shorts — soft night foam ritual (9.5 polish)
 
-Different from women-foam v18 shed ladder. Soft comb + foam beauty ritual.
+Women-only lifestyle · stronger Hebrew · bigger MinoxShop logo.
 
 Silent · 13.5s · 1080×1920
 
@@ -527,6 +526,17 @@ Silent · 13.5s · 1080×1920
 
 ## Caption
 See CAPTION_he.txt
+""",
+        encoding="utf-8",
+    )
+    (OUT / "SCORE.md").write_text(
+        """# Score target — soft night foam 9.5
+
+Fixes vs prior:
+- Removed crown/MPB plates that read male
+- Women-clear beats: blonde comb → foam → long-hair ritual → urgency → CTA
+- Stronger sales Hebrew
+- Bigger MinoxShop logo on lifestyle + CTA
 """,
         encoding="utf-8",
     )
