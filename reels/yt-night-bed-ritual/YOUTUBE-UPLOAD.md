@@ -2,6 +2,12 @@
 
 Silent · 14s · 1080×1920
 
+## Download (one-tap)
+- Video: https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/fix-formatted-hero-75a4/exports/MinoxShop-yt-night-bed-ritual.mp4
+- Cover: https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/fix-formatted-hero-75a4/exports/MinoxShop-yt-night-bed-ritual-COVER.jpg
+- Page: `download-night-bed/index.html`
+- More: `reels/yt-night-bed-ritual/DOWNLOAD.md`
+
 ## Files
 - Video: `reels/yt-night-bed-ritual/MinoxShop_yt_night_bed_ritual.mp4`
 - Cover / first frame: `reels/yt-night-bed-ritual/MinoxShop_yt_night_bed_ritual_COVER.jpg`
