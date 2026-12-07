@@ -421,8 +421,7 @@ def main():
         shutil.copy2(src, SOCIAL / name)
         shutil.copy2(src, ART / name)
 
-    shutil.copy2(feed_path, SOCIAL / "static-scroll-stop-v2-FEED.jpg")
-    shutil.copy2(story_path, SOCIAL / "static-scroll-stop-v2-STORY.jpg")
+    # Artifacts only (no extra public/social short-name duplicates)
     shutil.copy2(feed_path, ART / "static-scroll-stop-v2-FEED.jpg")
     shutil.copy2(story_path, ART / "static-scroll-stop-v2-STORY.jpg")
 
