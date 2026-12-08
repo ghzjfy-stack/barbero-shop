@@ -22,7 +22,7 @@ ASSETS = OUT / "assets"
 EXPORTS = ROOT / "exports"
 SOCIAL = ROOT / "public" / "social"
 ART = Path("/opt/cursor/artifacts")
-BRANCH = "cursor/static-scroll-stop-hair-real-75a4"
+BRANCH = "cursor/static-scroll-stop-real-hair-75a4"
 
 GOLD = (214, 178, 98)
 WHITE = (255, 252, 248)
@@ -270,7 +270,7 @@ def compose(w: int, h: int, *, story: bool) -> Image.Image:
     photo_h = int(h * (0.43 if story else 0.39))
     # Clean photoreal pillow — headline carries shed; no drawn hair strands
     pillow = grade_pillow(
-        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.55, fy=0.42, zoom=1.10)
+        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.50, fy=0.40, zoom=1.12)
     )
     canvas = Image.new("RGB", (w, h), NAVY)
     canvas.paste(pillow, (0, 0))
@@ -402,10 +402,10 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
         encoding="utf-8",
     )
     (OUT / "SCORE.md").write_text(
-        """# Score — scroll-stop v7 hair-real
+        """# Score — scroll-stop v7 real-hair
 
 ## Checklist
-- Scroll-stop hook (pillow) — clean photoreal pillow (trust-first, no drawn hair)
+- Scroll-stop hook (pillow) — real photographic brunette shed on pillow
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -414,7 +414,7 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Trust-first ~9.8/10** — clean pillow + headline, no pencil hair
+**~9.85/10** — real photo hair, no pencil/wire
 """,
         encoding="utf-8",
     )

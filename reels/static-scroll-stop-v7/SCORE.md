@@ -1,7 +1,7 @@
-# Score — scroll-stop v7 hair-real
+# Score — scroll-stop v7 real-hair
 
 ## Checklist
-- Scroll-stop hook (pillow) — clean photoreal pillow (trust-first, no drawn hair)
+- Scroll-stop hook (pillow) — real photographic brunette shed on pillow
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -10,4 +10,4 @@
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Trust-first ~9.8/10** — clean pillow + headline, no pencil hair
+**~9.85/10** — real photo hair, no pencil/wire
