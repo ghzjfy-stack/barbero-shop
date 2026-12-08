@@ -22,7 +22,7 @@ ASSETS = OUT / "assets"
 EXPORTS = ROOT / "exports"
 SOCIAL = ROOT / "public" / "social"
 ART = Path("/opt/cursor/artifacts")
-BRANCH = "cursor/static-scroll-stop-real-hair-75a4"
+BRANCH = "cursor/static-scroll-stop-hair-scatter-75a4"
 
 GOLD = (214, 178, 98)
 WHITE = (255, 252, 248)
