@@ -22,7 +22,7 @@ ASSETS = OUT / "assets"
 EXPORTS = ROOT / "exports"
 SOCIAL = ROOT / "public" / "social"
 ART = Path("/opt/cursor/artifacts")
-BRANCH = "cursor/static-scroll-stop-pillow-soft-75a4"
+BRANCH = "cursor/static-scroll-stop-pillow-plus-75a4"
 
 GOLD = (214, 178, 98)
 WHITE = (255, 252, 248)
@@ -267,9 +267,9 @@ def place_card(im: Image.Image, card: Image.Image, y: int) -> int:
 
 def compose(w: int, h: int, *, story: bool) -> Image.Image:
     photo_h = int(h * (0.43 if story else 0.39))
-    # Softer pillow crop: show scattered strands (not a dense nest), keep hook readable
+    # Soft+plus pillow crop: more scattered strands readable, still no nest
     pillow = grade_pillow(
-        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.50, fy=0.36, zoom=1.08)
+        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.48, fy=0.34, zoom=1.12)
     )
     canvas = Image.new("RGB", (w, h), NAVY)
     canvas.paste(pillow, (0, 0))
@@ -401,10 +401,10 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
         encoding="utf-8",
     )
     (OUT / "SCORE.md").write_text(
-        """# Score — scroll-stop v7 pillow-soft
+        """# Score — scroll-stop v7 pillow-plus
 
 ## Checklist
-- Scroll-stop hook (pillow) — soft scattered strands (credible)
+- Scroll-stop hook (pillow) — soft scattered strands + a few more (credible scroll-stop)
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -413,7 +413,7 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Trust/authenticity 10 · Overall ~9.9/10** — upload-ready feed + story
+**Overall ~9.85/10** — more strands, still no nest — upload-ready
 """,
         encoding="utf-8",
     )

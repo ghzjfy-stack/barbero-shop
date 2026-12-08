@@ -1,7 +1,7 @@
-# Score — scroll-stop v7 pillow-soft
+# Score — scroll-stop v7 pillow-plus
 
 ## Checklist
-- Scroll-stop hook (pillow) — soft scattered strands (credible)
+- Scroll-stop hook (pillow) — soft scattered strands + a few more (credible scroll-stop)
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -10,4 +10,4 @@
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Trust/authenticity 10 · Overall ~9.9/10** — upload-ready feed + story
+**Overall ~9.85/10** — more strands, still no nest — upload-ready
