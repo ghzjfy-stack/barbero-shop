@@ -1,7 +1,7 @@
 # הורדה — scroll-stop v7 (sales)
 
 **פיד:**  
-https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/static-scroll-stop-perfect-10-75a4/exports/MinoxShop-static-scroll-stop-v7-FEED.jpg
+https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/static-scroll-stop-pillow-soft-75a4/exports/MinoxShop-static-scroll-stop-v7-FEED.jpg
 
 **סטורי:**  
-https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/static-scroll-stop-perfect-10-75a4/exports/MinoxShop-static-scroll-stop-v7-STORY.jpg
+https://cdn.jsdelivr.net/gh/ghzjfy-stack/barbero-shop@cursor/static-scroll-stop-pillow-soft-75a4/exports/MinoxShop-static-scroll-stop-v7-STORY.jpg
