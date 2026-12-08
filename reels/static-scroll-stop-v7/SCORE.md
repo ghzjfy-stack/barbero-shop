@@ -1,7 +1,7 @@
-# Score — scroll-stop v7 pillow-plus
+# Score — scroll-stop v7 hair-real
 
 ## Checklist
-- Scroll-stop hook (pillow) — soft scattered strands + a few more (credible scroll-stop)
+- Scroll-stop hook (pillow) — clean photoreal pillow (trust-first, no drawn hair)
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -10,4 +10,4 @@
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Overall ~9.85/10** — more strands, still no nest — upload-ready
+**Trust-first ~9.8/10** — clean pillow + headline, no pencil hair

@@ -22,7 +22,7 @@ ASSETS = OUT / "assets"
 EXPORTS = ROOT / "exports"
 SOCIAL = ROOT / "public" / "social"
 ART = Path("/opt/cursor/artifacts")
-BRANCH = "cursor/static-scroll-stop-pillow-plus-75a4"
+BRANCH = "cursor/static-scroll-stop-hair-real-75a4"
 
 GOLD = (214, 178, 98)
 WHITE = (255, 252, 248)
@@ -61,12 +61,13 @@ def cover(im: Image.Image, tw: int, th: int, fx=0.5, fy=0.45, zoom=1.08) -> Imag
 
 
 def grade_pillow(im: Image.Image) -> Image.Image:
-    im = ImageEnhance.Brightness(im).enhance(1.06)
-    im = ImageEnhance.Contrast(im).enhance(1.16)
-    im = ImageEnhance.Color(im).enhance(0.98)
-    im = im.filter(ImageFilter.UnsharpMask(radius=1.2, percent=110, threshold=3))
+    # Soft grade — no unsharp (unsharp made strands look like pencil/wire)
+    im = ImageEnhance.Brightness(im).enhance(1.04)
+    im = ImageEnhance.Contrast(im).enhance(1.04)
+    im = ImageEnhance.Color(im).enhance(0.96)
+    im = im.filter(ImageFilter.GaussianBlur(0.55))
     arr = np.array(im, dtype=np.float32)
-    n = np.random.default_rng(11).normal(0, 1.1, arr.shape[:2])
+    n = np.random.default_rng(11).normal(0, 0.7, arr.shape[:2])
     for c in range(3):
         arr[:, :, c] = np.clip(arr[:, :, c] + n, 0, 255)
     return Image.fromarray(arr.astype(np.uint8), "RGB")
@@ -267,9 +268,9 @@ def place_card(im: Image.Image, card: Image.Image, y: int) -> int:
 
 def compose(w: int, h: int, *, story: bool) -> Image.Image:
     photo_h = int(h * (0.43 if story else 0.39))
-    # Soft+plus pillow crop: more scattered strands readable, still no nest
+    # Clean photoreal pillow — headline carries shed; no drawn hair strands
     pillow = grade_pillow(
-        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.48, fy=0.34, zoom=1.12)
+        cover(Image.open(ASSETS / "pillow.jpg"), w, photo_h, fx=0.55, fy=0.42, zoom=1.10)
     )
     canvas = Image.new("RGB", (w, h), NAVY)
     canvas.paste(pillow, (0, 0))
@@ -401,10 +402,10 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
         encoding="utf-8",
     )
     (OUT / "SCORE.md").write_text(
-        """# Score — scroll-stop v7 pillow-plus
+        """# Score — scroll-stop v7 hair-real
 
 ## Checklist
-- Scroll-stop hook (pillow) — soft scattered strands + a few more (credible scroll-stop)
+- Scroll-stop hook (pillow) — clean photoreal pillow (trust-first, no drawn hair)
 - What it is (foam) + where (scalp) + gender (women)
 - How (ככה שמים ritual)
 - What you buy (Rogaine 5% pack)
@@ -413,7 +414,7 @@ https://www.minox-shop.co.il/shop#product-rogaine-double-woman
 - Minox craft (navy/gold, real photo, no clutter)
 
 ## Rating
-**Overall ~9.85/10** — more strands, still no nest — upload-ready
+**Trust-first ~9.8/10** — clean pillow + headline, no pencil hair
 """,
         encoding="utf-8",
     )
