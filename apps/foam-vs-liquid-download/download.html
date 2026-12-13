@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>מוריד…</title>
+  <script>
+    // Force a download via blob fetch (works on many mobile browsers)
+    async function go() {
+      const url = "MinoxShop-foam-vs-liquid.mp4";
+      const name = "MinoxShop-foam-vs-liquid.mp4";
+      try {
+        const res = await fetch(url);
+        const blob = await res.blob();
+        const obj = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = obj;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(obj), 2000);
+        document.getElementById("msg").textContent = "ההורדה התחילה. אפשר לסגור את הדף.";
+      } catch (e) {
+        document.getElementById("msg").innerHTML =
+          'לא עבד אוטומטית — <a href="' + url + '" download="' + name + '">לחץ כאן</a>';
+      }
+    }
+    window.addEventListener("load", go);
+  </script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0a1931;
+      color: #fff;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      margin: 0;
+      padding: 24px;
+      text-align: center;
+    }
+    a { color: #d4af37; }
+  </style>
+</head>
+<body>
+  <p id="msg">מוריד את הסרטון…</p>
+</body>
+</html>
