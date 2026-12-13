@@ -1,0 +1,21 @@
+{
+  "headers": [
+    {
+      "source": "/MinoxShop-foam-vs-liquid.mp4",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/octet-stream"
+        },
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"MinoxShop-foam-vs-liquid.mp4\""
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=3600"
+        }
+      ]
+    }
+  ]
+}
