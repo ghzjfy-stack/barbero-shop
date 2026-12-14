@@ -184,19 +184,19 @@ def shake_at(t: float) -> tuple[int, int]:
 
 def grade_pop(rgb: Image.Image) -> Image.Image:
     """+~20% brightness feel, contrast, warm wood, white label pop."""
-    im = ImageEnhance.Brightness(rgb).enhance(1.20)
-    im = ImageEnhance.Contrast(im).enhance(1.22)
-    im = ImageEnhance.Color(im).enhance(1.14)
-    im = ImageEnhance.Sharpness(im).enhance(1.28)
+    im = ImageEnhance.Brightness(rgb).enhance(1.28)
+    im = ImageEnhance.Contrast(im).enhance(1.34)
+    im = ImageEnhance.Color(im).enhance(1.20)
+    im = ImageEnhance.Sharpness(im).enhance(1.35)
     arr = np.asarray(im).astype(np.float32)
-    # warm lift + crush dull grey midtones slightly
-    arr[:, :, 0] = arr[:, :, 0] * 1.04 + 6
-    arr[:, :, 1] = arr[:, :, 1] * 1.01 + 2
-    arr[:, :, 2] = arr[:, :, 2] * 0.96
+    # warm lift — wood rich, not dull grey
+    arr[:, :, 0] = arr[:, :, 0] * 1.07 + 10
+    arr[:, :, 1] = arr[:, :, 1] * 1.02 + 4
+    arr[:, :, 2] = arr[:, :, 2] * 0.92
     # soft highlight lift for white label
     luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
-    hi = np.clip((luma - 160) / 95, 0, 1)[..., None]
-    arr = arr + hi * 18
+    hi = np.clip((luma - 145) / 100, 0, 1)[..., None]
+    arr = arr + hi * 28
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
 
 
@@ -212,6 +212,28 @@ def apply_zoom_shake(im: Image.Image, zoom: float, dx: int, dy: int) -> Image.Im
     return big.crop((x0, y0, x0 + W, y0 + H))
 
 
+def _he_lines(text: str) -> list[str]:
+    """Fixed 1–2 line breaks for known Trial Reel hooks (keeps type huge)."""
+    known = {
+        "אל תעשו את הטעות הזאת!": ["אל תעשו את", "הטעות הזאת!"],
+        "חודש 1 - כולם עושים את זה": ["חודש 1", "כולם עושים את זה"],
+        "הטעות? בחלק 2": ["הטעות? בחלק 2"],
+    }
+    if text in known:
+        return known[text]
+    if " - " in text:
+        a, b = text.split(" - ", 1)
+        return [a.strip(), b.strip()]
+    if "? " in text:
+        a, b = text.split("? ", 1)
+        return [a.strip() + "?", b.strip()]
+    words = text.split()
+    if len(words) >= 4:
+        mid = (len(words) + 1) // 2
+        return [" ".join(words[:mid]), " ".join(words[mid:])]
+    return [text]
+
+
 def text_bar(
     canvas: Image.Image,
     text: str,
@@ -225,38 +247,48 @@ def text_bar(
     if alpha <= 0.01:
         return
     clean = text.replace("👇", "").strip()
-    # shrink until fits ~92% width
-    size_use = size
-    font = ImageFont.truetype(FONT_HE, size_use)
+    arrow = "👇" in text
     layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(layer)
-    arrow = "👇" in text
-    while size_use > 54:
+    lines = _he_lines(clean)
+    size_use = size
+    font = ImageFont.truetype(FONT_HE, size_use)
+    for _ in range(80):
         font = ImageFont.truetype(FONT_HE, size_use)
-        bb = d.textbbox((0, 0), clean, font=font, language="he")
-        tw = bb[2] - bb[0] + (70 if arrow else 0)
-        if tw <= W * 0.92:
+        widest = 0
+        for ln in lines:
+            bb = d.textbbox((0, 0), ln, font=font, language="he")
+            widest = max(widest, bb[2] - bb[0])
+        extra = 90 if arrow else 0
+        if widest + extra <= W * 0.94 or size_use <= 92:
             break
         size_use -= 4
-    bb = d.textbbox((0, 0), clean, font=font, language="he")
-    tw, th = bb[2] - bb[0], bb[3] - bb[1]
-    pad_y = 28
+    line_bbs = [d.textbbox((0, 0), ln, font=font, language="he") for ln in lines]
+    line_h = max(bb[3] - bb[1] for bb in line_bbs)
+    gap = 12 if len(lines) > 1 else 0
+    th = line_h * len(lines) + gap * (len(lines) - 1)
+    pad_y = 40
     bh = th + pad_y * 2
     a = int(255 * clamp01(alpha))
     fill = (210, 16, 24, a) if flash_red else (0, 0, 0, a)
-    # FULL WIDTH solid bar
     d.rectangle((0, y, W, y + bh), fill=fill)
-    extra = 70 if arrow else 0
-    tx = (W - tw - extra) // 2 - bb[0]
-    ty = y + pad_y - bb[1]
-    for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, 2)):
-        d.text((tx + ox, ty + oy), clean, font=font, fill=(0, 0, 0, a), language="he")
-    d.text((tx, ty), clean, font=font, fill=(255, 255, 255, a), language="he")
-    if arrow:
-        ax = tx + tw + 20
-        ay = y + bh // 2
-        d.rectangle((ax - 7, ay - 30, ax + 7, ay + 4), fill=(255, 255, 255, a))
-        d.polygon([(ax, ay + 34), (ax - 20, ay - 2), (ax + 20, ay - 2)], fill=(255, 255, 255, a))
+    stroke = ((-4, 0), (4, 0), (0, -4), (0, 4), (-3, -3), (3, 3), (-3, 3), (3, -3))
+    cy = y + pad_y
+    for i, ln in enumerate(lines):
+        bb = line_bbs[i]
+        tw = bb[2] - bb[0]
+        extra = 90 if arrow and i == len(lines) - 1 else 0
+        tx = (W - tw - extra) // 2 - bb[0]
+        ty = cy - bb[1]
+        for ox, oy in stroke:
+            d.text((tx + ox, ty + oy), ln, font=font, fill=(0, 0, 0, a), language="he")
+        d.text((tx, ty), ln, font=font, fill=(255, 255, 255, a), language="he")
+        if arrow and i == len(lines) - 1:
+            ax = tx + tw + 28
+            ay = ty + bb[1] + (bb[3] - bb[1]) // 2
+            d.rectangle((ax - 9, ay - 36, ax + 9, ay + 6), fill=(255, 255, 255, a))
+            d.polygon([(ax, ay + 42), (ax - 26, ay - 4), (ax + 26, ay - 4)], fill=(255, 255, 255, a))
+        cy += line_h + gap
     canvas.alpha_composite(layer)
 
 
@@ -277,10 +309,14 @@ def sharpness_score(im: Image.Image) -> float:
     return float(np.var(g[1:-1, 1:-1] * 4 - g[:-2, 1:-1] - g[2:, 1:-1] - g[1:-1, :-2] - g[1:-1, 2:]))
 
 
-def build_plate() -> list[Path]:
+def build_plate(*, force: bool = False) -> list[Path]:
     """Upright stabilize + crop → plate frames at source FPS (real footage only)."""
     WORK.mkdir(parents=True, exist_ok=True)
     PLATE.mkdir(parents=True, exist_ok=True)
+    existing = sorted(PLATE.glob("p_*.jpg"))
+    if not force and len(existing) >= 100:
+        print("reuse plate frames", len(existing))
+        return existing
     for p in PLATE.glob("*.jpg"):
         p.unlink()
 
@@ -413,7 +449,7 @@ def build() -> Path:
 
     plates = build_plate()
     n_plate = len(plates)
-    logo = prepare_logo(420)  # ~2.5× corner size from v1 (168)
+    logo = prepare_logo(560)  # 2×+ vs tiny corner; bottom-center presence
 
     def compose(t: float, plate_idx: int) -> Image.Image:
         base = Image.open(plates[plate_idx]).convert("RGB")
@@ -424,13 +460,14 @@ def build() -> Path:
         canvas = framed.convert("RGBA")
         txt, a, flash = overlay_for_time(t)
         if txt:
-            size = 118 if len(txt) > 20 else 132
+            # ~3× body copy — wrap keeps it huge on long Hebrew lines
+            size = 168 if len(txt) > 18 else 188
             use_red = False
             if flash:
                 use_red = t < 0.55 or (t < 1.0 and (int(t * 20) % 2 == 0))
-            text_bar(canvas, txt, y=int(H * 0.04), size=size, alpha=a, flash_red=use_red)
+            text_bar(canvas, txt, y=int(H * 0.028), size=size, alpha=a, flash_red=use_red)
         lx = (W - logo.width) // 2
-        ly = H - logo.height - 28
+        ly = H - logo.height - 22
         layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
         layer.paste(logo, (lx, ly), logo)
         canvas = Image.alpha_composite(canvas, layer)
