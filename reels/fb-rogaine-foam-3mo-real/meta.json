@@ -1,11 +1,13 @@
 {
+  "format": "facebook_4x5",
   "size": [
     1080,
     1350
   ],
-  "aspect": "4:5",
-  "product": "Men's ROGAINE 5% Minoxidil Foam \u2014 Three Month Supply (official photo)",
-  "source": "https://www.rogaine.com/products/mens-rogaine-minoxidil-unscented-foam",
-  "cdn": "https://images.ctfassets.net/fy5qoacjk9u6/3anjwYVRe41uB4rL8T55gU/239ed8d92358231add623f4913fa3a3c/122402_KEN_US_ROG_5per_MensFoam_ATF_01.webp",
-  "note": "Product is official photo cutout \u2014 not AI-generated / not redrawn."
+  "method": "official_pixels_composite_on_real_iphone_vanity",
+  "standing_cans": "2x_official_cdn_full_label",
+  "held_can": "real_iphone_hand_and_can_from_IMG_0232",
+  "box": "untouched_official_3mo_box_cutout",
+  "scene": "real_bathroom_vanity_plate",
+  "no_ai_label_redraw": true
 }

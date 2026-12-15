@@ -1,11 +1,14 @@
-# Source — official product photo (NOT AI)
+# Source — official product pixels + real bathroom plate (NOT AI labels)
 
-**Product:** Men's ROGAINE® 5% Minoxidil Topical Foam, Three Month Supply  
-(3 cans + blue box)
+**Cans:** Official Men’s Rogaine Foam 1-month can cutout from Rogaine.com Contentful  
+`rog_mens_1month_202401-1-new_…webp` → `rogaine-foam-can-official.png`  
+Labels untouched (Rogaine / MEN’S / 5% MINOXIDIL TOPICAL AEROSOL / HAIR REGROWTH TREATMENT).
 
-**Official page:** https://www.rogaine.com/products/mens-rogaine-minoxidil-unscented-foam  
+**Box:** Cropped from official 3-month pack ATF_01  
+`122402_KEN_US_ROG_5per_MensFoam_ATF_01.webp` → `rogaine-foam-box-3mo-official.png`  
+Box print untouched.
 
-**CDN asset (Kenvue / Rogaine Contentful):**  
-https://images.ctfassets.net/fy5qoacjk9u6/3anjwYVRe41uB4rL8T55gU/239ed8d92358231add623f4913fa3a3c/122402_KEN_US_ROG_5per_MensFoam_ATF_01.webp
+**Scene + hand:** Real iPhone bathroom vanity + hand holding foam from `IMG_0232.mov`  
+(same real footage used in ig-hand-rogaine-* reels). Hand cutout pixels are from the phone video — not generated.
 
-Fetched as JPG from that URL (`fm=jpg&w=2400&q=95`). Product pixels are the official photo cutout — not redrawn / not AI-generated.
+**Method:** Composite only. No generative redraw of packaging text.
