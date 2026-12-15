@@ -1,13 +1,5 @@
 {
-  "format": "facebook_4x5",
-  "size": [
-    1080,
-    1350
-  ],
-  "method": "official_pixels_composite_on_real_iphone_vanity",
-  "standing_cans": "2x_official_cdn_full_label",
-  "held_can": "real_iphone_hand_and_can_from_IMG_0232",
-  "box": "untouched_official_3mo_box_cutout",
-  "scene": "real_bathroom_vanity_plate",
-  "no_ai_label_redraw": true
+  "method": "native_iphone_hand_can_plus_official_box",
+  "removed": ["toothbrush", "pasted_extra_cans"],
+  "note": "can_tilt_kept_for_photoreal_continuity; straighten_breaks_real_hand_scene"
 }

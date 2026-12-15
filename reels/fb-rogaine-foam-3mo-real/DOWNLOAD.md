@@ -2,4 +2,6 @@
 
 **File:** `MinoxShop_fb_rogaine_foam_3mo_real.jpg` (1080×1350)
 
-**Method:** Official Rogaine.com can + 3-month box pixels (labels untouched) composited on a real iPhone bathroom vanity plate. Held can + hand are cut from real phone footage (`IMG_0232.mov`). No generative redraw of packaging text.
+**What it is:** Real iPhone bathroom plate (hand + one Rogaine can + sink + wood + tiles) with official 3-month blue box added. Toothbrush removed. Extra pasted cans removed. No AI label redraw.
+
+**Note:** Can tilt is the natural hold from the phone footage — forcing a straighten cutout broke the photoreal look.
