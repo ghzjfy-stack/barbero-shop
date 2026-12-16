@@ -82,13 +82,15 @@ def make_wood(w: int, h: int) -> Image.Image:
         raise SystemExit(f"Missing wood texture {WOOD_SRC}")
 
     src = Image.open(WOOD_SRC).convert("RGB")
-    # Cover 4:5 canvas without tiling (crop-center scale)
-    scale = max(w / src.width, h / src.height) * 1.08
+    # Cover 4:5 without tiling — slight overscan so grain/knots read at shelf scale
+    scale = max(w / src.width, h / src.height) * 1.02
     nw, nh = int(src.width * scale), int(src.height * scale)
     src = src.resize((nw, nh), Image.Resampling.LANCZOS)
-    x0 = (nw - w) // 2
-    y0 = max(0, (nh - h) // 2 - int(h * 0.04))
+    x0 = max(0, (nw - w) // 2 - int(w * 0.04))  # bias left toward knot detail
+    y0 = max(0, (nh - h) // 2 - int(h * 0.02))
     wood = src.crop((x0, y0, x0 + w, y0 + h))
+    if wood.size != (w, h):
+        wood = wood.resize((w, h), Image.Resampling.LANCZOS)
 
     arr = np.asarray(wood).astype(np.float32)
     yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
