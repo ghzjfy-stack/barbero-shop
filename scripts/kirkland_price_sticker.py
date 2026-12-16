@@ -21,6 +21,8 @@ SOCIAL = ROOT / "public" / "social"
 ART = Path("/opt/cursor/artifacts")
 
 SRC = ASSETS / "kirkland-box-real-upload.jpg"
+PRODUCT_LOCK = ASSETS / "kirkland-product-lock.jpg"
+WOOD_SRC = ASSETS / "wood-shelf-real.jpg"
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 # Facebook-friendly 4:5 output while keeping full box visible
@@ -50,34 +52,71 @@ def cutout_box(im: Image.Image) -> Image.Image:
     return out
 
 
+def _blur_field(noise: np.ndarray, radius: float) -> np.ndarray:
+    """Normalize + blur a float field into [0, 1]."""
+    n = noise.astype(np.float32)
+    n = (n - n.min()) / (np.ptp(n) + 1e-6)
+    img = Image.fromarray((n * 255).astype(np.uint8), "L")
+    if radius > 0:
+        img = img.filter(ImageFilter.GaussianBlur(radius))
+    return np.asarray(img).astype(np.float32) / 255.0
+
+
+def _fbm(rng: np.random.Generator, h: int, w: int, octaves: int = 5, base_blur: float = 2.0) -> np.ndarray:
+    """Fractal noise in [0,1] — non-periodic, good for organic surfaces."""
+    acc = np.zeros((h, w), np.float32)
+    amp = 1.0
+    total = 0.0
+    blur = base_blur
+    for _ in range(octaves):
+        acc += amp * _blur_field(rng.normal(0, 1, (h, w)), blur)
+        total += amp
+        amp *= 0.55
+        blur = max(0.4, blur * 0.55)
+    return acc / total
+
+
 def make_wood(w: int, h: int) -> Image.Image:
-    """Warm light wood shelf with readable grain + left daylight."""
-    rng = np.random.default_rng(21)
+    """Real photographed wood shelf — graded warm, left daylight, soft phone DOF."""
+    if not WOOD_SRC.exists():
+        raise SystemExit(f"Missing wood texture {WOOD_SRC}")
+
+    src = Image.open(WOOD_SRC).convert("RGB")
+    # Cover 4:5 canvas without tiling (crop-center scale)
+    scale = max(w / src.width, h / src.height) * 1.08
+    nw, nh = int(src.width * scale), int(src.height * scale)
+    src = src.resize((nw, nh), Image.Resampling.LANCZOS)
+    x0 = (nw - w) // 2
+    y0 = max(0, (nh - h) // 2 - int(h * 0.04))
+    wood = src.crop((x0, y0, x0 + w, y0 + h))
+
+    arr = np.asarray(wood).astype(np.float32)
     yy = np.linspace(0, 1, h, dtype=np.float32)[:, None]
     xx = np.linspace(0, 1, w, dtype=np.float32)[None, :]
-    light = np.array([222, 204, 178], np.float32)
-    mid = np.array([186, 162, 134], np.float32)
-    # left window light
-    light_map = 1.10 - 0.18 * xx + 0.04 * (1 - yy)
-    # sharper horizontal grain planks
-    plank = np.floor(yy * h / 42.0)
-    plank_shift = np.sin(plank * 1.7) * 0.15
-    streaks = 0.5 + 0.5 * np.sin((yy * h / 9.0) + np.sin(xx * 7 + plank_shift) * 1.4)
-    noise = rng.normal(0, 1.0, (h, w)).astype(np.float32)
-    nimg = Image.fromarray(((noise - noise.min()) / (np.ptp(noise) + 1e-6) * 255).astype(np.uint8), "L")
-    noise = np.asarray(nimg.filter(ImageFilter.GaussianBlur(0.6))).astype(np.float32) / 255.0
-    mix = np.clip(0.40 + 0.32 * streaks + 0.18 * noise, 0, 1)[..., None]
-    arr = mid * (1 - mix) + light * mix
-    # plank seams
-    seam = 1.0 - 0.06 * (((yy * h) % 42) < 1.2).astype(np.float32)
-    arr = arr * seam[..., None] * light_map[..., None]
-    # mild depth falloff
-    arr = arr * (0.96 + 0.06 * (1 - yy * 0.35))[..., None]
+
+    # Lift + warm (pharmacy shelf in daylight)
+    arr = arr * np.array([1.10, 1.04, 0.93], np.float32) + np.array([12, 10, 4], np.float32)
+    # Mild contrast so knots/grain stay visible after DOF
+    mean = arr.mean(axis=2, keepdims=True)
+    arr = mean + (arr - mean) * 1.18
+    # Soft left window light
+    light_map = (1.09 - 0.15 * xx + 0.04 * (1.0 - yy))[..., None]
+    arr = arr * light_map
+    shade = _fbm(np.random.default_rng(7), h, w, octaves=3, base_blur=48.0)
+    arr = arr * (0.95 + 0.10 * shade[..., None])
     wood = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB")
-    # Keep shelf sharp in lower half; soft blur only upper wall plane
-    upper = wood.crop((0, 0, w, int(h * 0.22))).filter(ImageFilter.GaussianBlur(2.2))
-    wood.paste(upper, (0, 0))
-    return wood
+
+    # Phone DOF: softer wall behind box; shelf contact zone keeps readable grain/knot
+    soft = wood.filter(ImageFilter.GaussianBlur(3.2))
+    mild = wood.filter(ImageFilter.GaussianBlur(1.0))
+    base = np.asarray(wood).astype(np.float32)
+    mild_a = np.asarray(mild).astype(np.float32)
+    soft_a = np.asarray(soft).astype(np.float32)
+    depth = np.clip(0.62 - 0.50 * yy + 0.14 * np.abs(xx - 0.5), 0.05, 0.88)
+    depth = _blur_field(depth, 32.0)[..., None]
+    floor = np.clip((yy - 0.66) / 0.30, 0, 1)[..., None]
+    mixed = soft_a * depth + mild_a * (1 - depth) * (1 - 0.72 * floor) + base * (1 - depth) * (0.72 * floor)
+    return Image.fromarray(np.clip(mixed, 0, 255).astype(np.uint8), "RGB")
 
 
 def rounded_mask(size: tuple[int, int], radius: int) -> Image.Image:
@@ -150,13 +189,8 @@ def sticker_with_shadow(sticker: Image.Image, angle: float = 2.5) -> Image.Image
     return rot
 
 
-def compose() -> Image.Image:
-    src = Image.open(SRC).convert("RGB")
-    box = cutout_box(src)
-
-    wood = make_wood(W, H)
-
-    # Fit full box with margin — never crop logo
+def product_layout(box: Image.Image) -> tuple[Image.Image, int, int, int, int, float]:
+    """Fit full box with margin — never crop logo. Shared layout for lock mask."""
     margin = int(W * 0.07)
     max_w = W - margin * 2
     max_h = int(H * 0.72)
@@ -164,21 +198,33 @@ def compose() -> Image.Image:
     bw = max(1, int(box.width * scale))
     bh = max(1, int(box.height * scale))
     box = box.resize((bw, bh), Image.Resampling.LANCZOS)
-
     bx = (W - bw) // 2
     by = int(H * 0.14)  # leave wood shelf visible below
+    return box, bx, by, bw, bh, scale
 
+
+def compose(lock_product: Path | None = None) -> Image.Image:
+    src = Image.open(SRC).convert("RGB")
+    box = cutout_box(src)
+    box, bx, by, bw, bh, scale = product_layout(box)
+
+    wood = make_wood(W, H)
     scene = wood.convert("RGBA")
 
-    # Soft contact shadow under box on shelf
-    sh = Image.new("RGBA", (bw + 80, 90), (0, 0, 0, 0))
+    # Soft natural contact shadow under box on shelf (warmer, more diffuse)
+    sh = Image.new("RGBA", (bw + 100, 110), (0, 0, 0, 0))
     d = ImageDraw.Draw(sh)
-    d.ellipse((20, 20, bw + 50, 78), fill=(40, 30, 20, 120))
-    sh = sh.filter(ImageFilter.GaussianBlur(18))
-    scene.alpha_composite(sh, (bx - 20, by + bh - 28))
-    sh2 = sh.filter(ImageFilter.GaussianBlur(12))
-    sh2.putalpha(sh2.split()[-1].point(lambda p: int(p * 0.45)))
-    scene.alpha_composite(sh2, (bx - 5, by + bh - 18))
+    d.ellipse((24, 28, bw + 66, 88), fill=(48, 34, 22, 95))
+    sh = sh.filter(ImageFilter.GaussianBlur(22))
+    scene.alpha_composite(sh, (bx - 28, by + bh - 36))
+    sh2 = sh.filter(ImageFilter.GaussianBlur(16))
+    sh2.putalpha(sh2.split()[-1].point(lambda p: int(p * 0.38)))
+    scene.alpha_composite(sh2, (bx - 10, by + bh - 22))
+    # tighter contact line under the front edge
+    sh3 = Image.new("RGBA", (bw + 40, 48), (0, 0, 0, 0))
+    ImageDraw.Draw(sh3).ellipse((8, 10, bw + 28, 40), fill=(35, 25, 16, 70))
+    sh3 = sh3.filter(ImageFilter.GaussianBlur(8))
+    scene.alpha_composite(sh3, (bx - 8, by + bh - 14))
 
     # Slight warm daylight from left on box (preserve pixels, gentle grade only)
     box_rgb = np.asarray(box.convert("RGBA")).astype(np.float32)
@@ -189,10 +235,8 @@ def compose() -> Image.Image:
 
     # Sticker — top-right of box face, clear of KIRKLAND / yellow compare / 6-month seal
     sticker = sticker_with_shadow(make_sticker(scale=bw / 900.0), angle=2.7)
-    # Relative to box: ~72% x, ~6% y of box bounds
     sx = bx + int(bw * 0.70)
     sy = by + int(bh * 0.05)
-    # Keep fully on box; leave room above 6-month seal (~ mid-right)
     sx = min(sx, bx + bw - sticker.width - int(bw * 0.03))
     sy = max(by + int(bh * 0.03), min(sy, by + int(bh * 0.14)))
     scene.alpha_composite(sticker, (sx, sy))
@@ -202,6 +246,21 @@ def compose() -> Image.Image:
     out = ImageEnhance.Contrast(out).enhance(1.02)
     g = np.random.default_rng(5).normal(0, 1.3, (H, W, 1)).astype(np.float32)
     out = Image.fromarray(np.clip(np.asarray(out).astype(np.float32) + g, 0, 255).astype(np.uint8), "RGB")
+
+    # Background-only polish: hard-lock approved box + sticker core pixels
+    if lock_product and lock_product.exists():
+        locked = Image.open(lock_product).convert("RGB").resize((W, H), Image.Resampling.NEAREST)
+        ba = box.split()[-1]
+        sa = sticker.split()[-1]
+        full = Image.new("L", (W, H), 0)
+        full.paste(ba, (bx, by))
+        stick_layer = Image.new("L", (W, H), 0)
+        stick_layer.paste(sa, (sx, sy))
+        m_arr = np.maximum(np.asarray(full), np.asarray(stick_layer)).astype(np.float32) / 255.0
+        # Hard core only — edges keep fresh composite so new wood meets cleanly
+        a = (m_arr > 0.88).astype(np.float32)[..., None]
+        merged = np.asarray(out).astype(np.float32) * (1 - a) + np.asarray(locked).astype(np.float32) * a
+        out = Image.fromarray(np.clip(merged, 0, 255).astype(np.uint8), "RGB")
     return out
 
 
@@ -211,7 +270,9 @@ def main() -> None:
     if not SRC.exists():
         raise SystemExit(f"Missing {SRC}")
 
-    img = compose()
+    # Lock product from the previously approved still (box + sticker unchanged)
+    lock = PRODUCT_LOCK if PRODUCT_LOCK.exists() else None
+    img = compose(lock_product=lock)
     names = [
         WORK / "feed_4x5.jpg",
         OUT / "MinoxShop_kirkland_price_sticker.jpg",
@@ -220,9 +281,11 @@ def main() -> None:
         ART / "MinoxShop_kirkland_price_sticker.jpg",
         ART / "DOWNLOAD_kirkland_price_sticker.jpg",
         ART / "kirkland_price_sticker_qa.jpg",
+        ART / "kirkland_sticker.jpg",
     ]
     for p in names:
-        img.save(p, "JPEG", quality=95, optimize=True, progressive=True)
+        # Baseline JPEG loads reliably on mobile long-press save
+        img.save(p, "JPEG", quality=95, optimize=True, progressive=False)
         print("wrote", p)
 
     # QA zooms
