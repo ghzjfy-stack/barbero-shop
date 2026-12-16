@@ -1,0 +1,11 @@
+{
+  "source": "user_minox_calling_image",
+  "method": "cutout_perspective_yaw_only",
+  "frame1": "exact_source",
+  "yaw_degrees": [
+    -8,
+    8
+  ],
+  "ui": "unchanged_plate",
+  "box_text": "warped_pixels_only_no_redraw"
+}
