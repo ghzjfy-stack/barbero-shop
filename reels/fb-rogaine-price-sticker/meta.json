@@ -1,0 +1,11 @@
+{
+  "source": "user_uploaded_real_box_photo",
+  "method": "composite_price_sticker_only",
+  "box_text": "untouched",
+  "sticker": {
+    "shop": "MINOX SHOP",
+    "price": "758 ₪",
+    "was": "במקום 998 ₪",
+    "rotation_deg": 3
+  }
+}
